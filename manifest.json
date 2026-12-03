@@ -1,0 +1,43 @@
+{
+  "id": "/arkanoid-neon/",
+  "name": "Arkanoid Neón",
+  "short_name": "Arkanoid Neón",
+  "description": "Arkanoid arcade synthwave con 4 mundos, 32 niveles, jefes, ranking global y duelos 1 vs 1 online.",
+  "start_url": "/arkanoid-neon/",
+  "scope": "/arkanoid-neon/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#03050d",
+  "theme_color": "#060a1e",
+  "lang": "es-AR",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

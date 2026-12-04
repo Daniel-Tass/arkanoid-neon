@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arkanoid-neon-v4-pwa-1';
+const CACHE_NAME = 'arkanoid-neon-v4-pwa-2';
 const ASSETS = [
   './',
   './index.html',

@@ -1,7 +1,7 @@
 /* =========================================================
    ARKANOID NEÓN — MÓDULO ONLINE (FIREBASE REALTIME DB)
    - 4 Rankings Globales (Campaña, Pesadilla, Infinito, 1v1)
-   - Edición de Nombre Arcade directo en Ranking y Duelo (actualiza Firebase)
+   - Estilo Arcade Clásico: cada partida guarda su propia marca y nombre
    - Duelo 1 vs 1 con Salas, Apuestas 💎, Ataques y Anti-Abandono
    ========================================================= */
 (() => {
@@ -11,7 +11,6 @@
   const BET_OPTIONS = [0, 10, 25, 50, 100];
   const NAME_KEY = 'arkanoid_neon_online_name';
   const PID_KEY = 'arkanoid_neon_online_pid';
-  const BOARDS = ['campaign', 'pesadilla', 'endless', 'duel'];
 
   let playerName = (localStorage.getItem(NAME_KEY) || 'NEO').toUpperCase().slice(0, 10);
   let playerId = localStorage.getItem(PID_KEY);
@@ -19,6 +18,9 @@
     playerId = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     localStorage.setItem(PID_KEY, playerId);
   }
+
+  // Última partida jugada para poder actualizar su nombre exacto al tocar "Guardar Marca"
+  let lastRun = null; // { board, runId, score, meta }
 
   // Estado del Duelo 1v1
   const duel = {
@@ -72,6 +74,10 @@
     return s;
   }
 
+  function genRunId() {
+    return 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
   function safeGame() {
     return window.ArkanoidGame || null;
   }
@@ -83,32 +89,37 @@
   function syncNameInputs() {
     const duelInput = document.getElementById('onNameInput');
     const rankInput = document.getElementById('onRankNameInput');
+    const endInput = document.getElementById('onEndNameInput');
     if (duelInput && duelInput.value !== playerName) duelInput.value = playerName;
     if (rankInput && rankInput.value !== playerName) rankInput.value = playerName;
+    if (endInput && endInput.value !== playerName) endInput.value = playerName;
   }
 
-  // Actualiza el nombre en localStorage y en todos los rankings existentes del jugador en Firebase
-  async function savePlayerNameEverywhere(newName, reloadRank = false) {
+  function setDefaultPlayerName(newName) {
     playerName = sanitizeName(newName);
     localStorage.setItem(NAME_KEY, playerName);
     syncNameInputs();
+  }
 
-    const stEl = document.getElementById('onRankStatus');
-    if (reloadRank && stEl) stEl.textContent = 'Actualizando nombre en Firebase...';
+  // Guarda o actualiza el nombre de la partida que acaba de terminar en Firebase
+  async function saveLastRunWithName(chosenName) {
+    const cleanName = sanitizeName(chosenName);
+    setDefaultPlayerName(cleanName);
+    if (!lastRun) return;
 
+    const { board, runId, score, meta } = lastRun;
     try {
-      await Promise.all(BOARDS.map(async (b) => {
-        const prev = await fbGet(`rankings/${b}/${playerId}`);
-        if (prev) {
-          await fbPatch(`rankings/${b}/${playerId}`, { name: playerName, updatedAt: Date.now() });
-        }
-      }));
-      safeGame()?.notify('NOMBRE GUARDADO', `Ahora figurás como ${playerName}`, '✅');
+      await fbPut(`rankings/${board}/${runId}`, {
+        playerId,
+        name: cleanName,
+        score,
+        meta,
+        updatedAt: Date.now()
+      });
+      safeGame()?.notify('RANKING GLOBAL', `${cleanName} • ${score.toLocaleString('es-AR')} PTS`, '🌍');
     } catch {
-      /* offline: ya quedó guardado en localStorage */
+      safeGame()?.notify('SIN CONEXIÓN', 'No se pudo subir al Ranking Global', '⚠️');
     }
-
-    if (reloadRank) loadGlobalRank();
   }
 
   // --- Inyección de Estilos y Pantallas Online ---
@@ -158,7 +169,30 @@
       clone.addEventListener('click', openGlobalRank);
     }
 
-    // 2. Barra HUD del Rival en vivo
+    // 2. Caja de nombre online en pantalla Fin de Partida (si el puntaje no entró al Top 5 local)
+    const endBody = document.querySelector('#endOverlay .fs-body');
+    if (endBody && !document.getElementById('onEndGlobalBox')) {
+      const endBox = document.createElement('div');
+      endBox.id = 'onEndGlobalBox';
+      endBox.className = 'on-card';
+      endBox.style.display = 'none';
+      endBox.innerHTML = `
+        <span class="section-label">Guardar en Ranking Global</span>
+        <div class="code-row">
+          <input id="onEndNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
+          <button id="onEndNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
+        </div>
+      `;
+      endBody.appendChild(endBox);
+
+      document.getElementById('onEndNameSaveBtn').addEventListener('click', () => {
+        const val = document.getElementById('onEndNameInput').value;
+        saveLastRunWithName(val);
+        endBox.style.display = 'none';
+      });
+    }
+
+    // 3. Barra HUD del Rival en vivo
     const hudBar = document.createElement('div');
     hudBar.id = 'onDuelHud';
     hudBar.className = 'on-duel-hud';
@@ -169,7 +203,7 @@
     `;
     stage.appendChild(hudBar);
 
-    // 3. Pantalla Ranking Global (4 Pestañas + Editor de Nombre)
+    // 4. Pantalla Ranking Global (4 Pestañas + Nombre por defecto)
     const rankSec = document.createElement('section');
     rankSec.id = 'onlineRankOverlay';
     rankSec.className = 'fs-screen hidden';
@@ -181,7 +215,7 @@
       </div>
       <div class="fs-body">
         <div class="on-card">
-          <span class="section-label">Tu Nombre en el Ranking</span>
+          <span class="section-label">Tu Nombre por Defecto</span>
           <div class="code-row">
             <input id="onRankNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
             <button id="onRankNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
@@ -199,7 +233,7 @@
     `;
     stage.appendChild(rankSec);
 
-    // 4. Pantalla Duelo 1 vs 1
+    // 5. Pantalla Duelo 1 vs 1
     const duelSec = document.createElement('section');
     duelSec.id = 'onlineDuelOverlay';
     duelSec.className = 'fs-screen hidden';
@@ -265,21 +299,21 @@
     });
     document.getElementById('onRankNameSaveBtn').addEventListener('click', () => {
       const val = document.getElementById('onRankNameInput').value;
-      savePlayerNameEverywhere(val, true);
+      setDefaultPlayerName(val);
+      safeGame()?.notify('NOMBRE GUARDADO', `Próximas partidas: ${playerName}`, '✅');
     });
 
     // Eventos UI Duelo
     document.getElementById('onNameInput').addEventListener('input', (e) => {
-      playerName = sanitizeName(e.target.value);
-      localStorage.setItem(NAME_KEY, playerName);
+      setDefaultPlayerName(e.target.value);
     });
     document.getElementById('onDuelNameSaveBtn').addEventListener('click', () => {
       const val = document.getElementById('onNameInput').value;
-      savePlayerNameEverywhere(val, false);
+      setDefaultPlayerName(val);
       setDuelStatus(`Nombre guardado: ${playerName}`);
     });
 
-    // Sincronizar también cuando el jugador guarda sus 3 iniciales al terminar una partida
+    // Al guardar las 3 iniciales al terminar una partida, actualizar ESA partida específica en Firebase
     const saveInitialsBtn = document.getElementById('saveInitialsBtn');
     if (saveInitialsBtn) {
       saveInitialsBtn.addEventListener('click', () => {
@@ -288,7 +322,7 @@
         const l2 = document.getElementById('let2')?.textContent || '';
         const initials = (l0 + l1 + l2).trim();
         if (initials.length === 3) {
-          savePlayerNameEverywhere(initials, false);
+          saveLastRunWithName(initials);
         }
       });
     }
@@ -359,8 +393,8 @@
 
   async function submitScore(board, score, meta, isDuelWin = false) {
     try {
-      const prev = await fbGet(`rankings/${board}/${playerId}`);
       if (board === 'duel') {
+        const prev = await fbGet(`rankings/duel/${playerId}`);
         const wins = (prev?.wins || 0) + (isDuelWin ? 1 : 0);
         const bestScore = Math.max(prev?.score || 0, score);
         await fbPut(`rankings/duel/${playerId}`, {
@@ -370,15 +404,19 @@
           meta: `${wins} victorias`,
           updatedAt: Date.now()
         });
-      } else if (!prev || score > (prev.score || 0)) {
-        await fbPut(`rankings/${board}/${playerId}`, {
+      } else {
+        // Modo arcade clásico: cada partida tiene su propio ID único y nunca pisa las anteriores
+        const runId = genRunId();
+        lastRun = { board, runId, score, meta };
+        await fbPut(`rankings/${board}/${runId}`, {
+          playerId,
           name: playerName,
           score,
           meta,
           updatedAt: Date.now()
         });
       }
-    } catch { /* offline: ignorar silenciosamente */ }
+    } catch { /* offline: si luego guarda iniciales con conexión, saveLastRunWithName reintenta */ }
   }
 
   // --- DUELO 1 VS 1 ---
@@ -619,6 +657,10 @@
       safeGame()?.notify('⚔️ ¡ATAQUE ENVIADO!', `Mandaste +${count} fila(s) a ${duel.rivalName}`, '🔥');
     },
     onRunEnd({ mode, difficulty, score, levelIndex, waveNumber }) {
+      const endBox = document.getElementById('onEndGlobalBox');
+      if (endBox) endBox.style.display = 'none';
+      lastRun = null;
+
       if (duel.skipNextEndlessSubmit) {
         duel.skipNextEndlessSubmit = false;
         return;
@@ -628,16 +670,31 @@
         return;
       }
       if (!score || score <= 0 || mode === 'custom') return;
+
+      let board = 'campaign';
+      let meta = '';
       if (mode === 'endless') {
-        submitScore('endless', score, `Ol ${waveNumber}`);
+        board = 'endless';
+        meta = `Ol ${waveNumber}`;
       } else if (difficulty === 'pesadilla') {
+        board = 'pesadilla';
         const w = Math.floor(Math.min(levelIndex, 31) / 8) + 1;
         const l = (Math.min(levelIndex, 31) % 8) + 1;
-        submitScore('pesadilla', score, `M${w}-${l}`);
+        meta = `M${w}-${l}`;
       } else {
+        board = 'campaign';
         const w = Math.floor(Math.min(levelIndex, 31) / 8) + 1;
         const l = (Math.min(levelIndex, 31) % 8) + 1;
-        submitScore('campaign', score, `M${w}-${l}`);
+        meta = `M${w}-${l}`;
+      }
+
+      submitScore(board, score, meta);
+
+      // Si el cuadro local de 3 iniciales quedó oculto, mostrar el selector online
+      const initBox = document.getElementById('initialsBox');
+      if (endBox && (!initBox || initBox.style.display === 'none')) {
+        syncNameInputs();
+        endBox.style.display = 'flex';
       }
     }
   };

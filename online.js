@@ -1,6 +1,7 @@
 /* =========================================================
    ARKANOID NEÓN — MÓDULO ONLINE (FIREBASE REALTIME DB)
    - 4 Rankings Globales (Campaña, Pesadilla, Infinito, 1v1)
+   - Edición de Nombre Arcade directo en Ranking y Duelo (actualiza Firebase)
    - Duelo 1 vs 1 con Salas, Apuestas 💎, Ataques y Anti-Abandono
    ========================================================= */
 (() => {
@@ -10,6 +11,7 @@
   const BET_OPTIONS = [0, 10, 25, 50, 100];
   const NAME_KEY = 'arkanoid_neon_online_name';
   const PID_KEY = 'arkanoid_neon_online_pid';
+  const BOARDS = ['campaign', 'pesadilla', 'endless', 'duel'];
 
   let playerName = (localStorage.getItem(NAME_KEY) || 'NEO').toUpperCase().slice(0, 10);
   let playerId = localStorage.getItem(PID_KEY);
@@ -74,6 +76,41 @@
     return window.ArkanoidGame || null;
   }
 
+  function sanitizeName(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 10) || 'NEO';
+  }
+
+  function syncNameInputs() {
+    const duelInput = document.getElementById('onNameInput');
+    const rankInput = document.getElementById('onRankNameInput');
+    if (duelInput && duelInput.value !== playerName) duelInput.value = playerName;
+    if (rankInput && rankInput.value !== playerName) rankInput.value = playerName;
+  }
+
+  // Actualiza el nombre en localStorage y en todos los rankings existentes del jugador en Firebase
+  async function savePlayerNameEverywhere(newName, reloadRank = false) {
+    playerName = sanitizeName(newName);
+    localStorage.setItem(NAME_KEY, playerName);
+    syncNameInputs();
+
+    const stEl = document.getElementById('onRankStatus');
+    if (reloadRank && stEl) stEl.textContent = 'Actualizando nombre en Firebase...';
+
+    try {
+      await Promise.all(BOARDS.map(async (b) => {
+        const prev = await fbGet(`rankings/${b}/${playerId}`);
+        if (prev) {
+          await fbPatch(`rankings/${b}/${playerId}`, { name: playerName, updatedAt: Date.now() });
+        }
+      }));
+      safeGame()?.notify('NOMBRE GUARDADO', `Ahora figurás como ${playerName}`, '✅');
+    } catch {
+      /* offline: ya quedó guardado en localStorage */
+    }
+
+    if (reloadRank) loadGlobalRank();
+  }
+
   // --- Inyección de Estilos y Pantallas Online ---
   function injectUI() {
     const stage = document.getElementById('phoneStage');
@@ -95,6 +132,8 @@
       @keyframes onHitFlash { 0%,100% { border-color:#ff2a85; } 50% { border-color:#ffe600; background:rgba(255,42,133,0.45); } }
       .on-status { font-size:0.74rem; color:#7dd3fc; text-align:center; min-height:18px; }
       .on-player-row { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:9px; background:#060c22; border:1px solid rgba(255,255,255,0.12); font-size:0.78rem; }
+      #onRankList .rank-row { grid-template-columns: 34px minmax(72px, 110px) 1fr auto; }
+      #onRankList .rank-name { letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     `;
     document.head.appendChild(style);
 
@@ -130,7 +169,7 @@
     `;
     stage.appendChild(hudBar);
 
-    // 3. Pantalla Ranking Global (4 Pestañas)
+    // 3. Pantalla Ranking Global (4 Pestañas + Editor de Nombre)
     const rankSec = document.createElement('section');
     rankSec.id = 'onlineRankOverlay';
     rankSec.className = 'fs-screen hidden';
@@ -141,6 +180,13 @@
         <span class="version-tag">TOP 20</span>
       </div>
       <div class="fs-body">
+        <div class="on-card">
+          <span class="section-label">Tu Nombre en el Ranking</span>
+          <div class="code-row">
+            <input id="onRankNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
+            <button id="onRankNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
+          </div>
+        </div>
         <div class="on-tabs" id="onRankTabs">
           <button type="button" class="on-tab active" data-tab="campaign">Campaña</button>
           <button type="button" class="on-tab" data-tab="pesadilla">Pesadilla</button>
@@ -166,7 +212,10 @@
       <div class="fs-body">
         <div class="on-card">
           <span class="section-label">Tu Nombre Arcade</span>
-          <input id="onNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" />
+          <div class="code-row">
+            <input id="onNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
+            <button id="onDuelNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
+          </div>
         </div>
 
         <div id="onSetupBox" style="display:flex;flex-direction:column;gap:10px">
@@ -214,12 +263,35 @@
       document.querySelectorAll('#onRankTabs .on-tab').forEach(b => b.classList.toggle('active', b === btn));
       loadGlobalRank();
     });
+    document.getElementById('onRankNameSaveBtn').addEventListener('click', () => {
+      const val = document.getElementById('onRankNameInput').value;
+      savePlayerNameEverywhere(val, true);
+    });
 
     // Eventos UI Duelo
     document.getElementById('onNameInput').addEventListener('input', (e) => {
-      playerName = (e.target.value || 'NEO').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').slice(0, 10) || 'NEO';
+      playerName = sanitizeName(e.target.value);
       localStorage.setItem(NAME_KEY, playerName);
     });
+    document.getElementById('onDuelNameSaveBtn').addEventListener('click', () => {
+      const val = document.getElementById('onNameInput').value;
+      savePlayerNameEverywhere(val, false);
+      setDuelStatus(`Nombre guardado: ${playerName}`);
+    });
+
+    // Sincronizar también cuando el jugador guarda sus 3 iniciales al terminar una partida
+    const saveInitialsBtn = document.getElementById('saveInitialsBtn');
+    if (saveInitialsBtn) {
+      saveInitialsBtn.addEventListener('click', () => {
+        const l0 = document.getElementById('let0')?.textContent || '';
+        const l1 = document.getElementById('let1')?.textContent || '';
+        const l2 = document.getElementById('let2')?.textContent || '';
+        const initials = (l0 + l1 + l2).trim();
+        if (initials.length === 3) {
+          savePlayerNameEverywhere(initials, false);
+        }
+      });
+    }
 
     document.getElementById('onBetBar').addEventListener('click', (e) => {
       const btn = e.target.closest('.on-bet');
@@ -253,6 +325,7 @@
   function openGlobalRank() {
     document.getElementById('startOverlay')?.classList.add('hidden');
     document.getElementById('onlineRankOverlay').classList.remove('hidden');
+    syncNameInputs();
     loadGlobalRank();
   }
 
@@ -273,7 +346,7 @@
         const val = currentRankTab === 'duel' ? `${it.wins || 0}V` : (it.score || 0).toLocaleString('es-AR');
         row.innerHTML = `
           <span class="rank-pos">#${idx + 1}</span>
-          <span class="rank-name">${String(it.name || 'NEO').slice(0, 6)}</span>
+          <span class="rank-name">${String(it.name || 'NEO').slice(0, 10)}</span>
           <span class="rank-meta">${it.meta || ''}</span>
           <span class="rank-pts">${val}</span>
         `;
@@ -313,6 +386,7 @@
     document.getElementById('startOverlay')?.classList.add('hidden');
     const sec = document.getElementById('onlineDuelOverlay');
     sec.classList.remove('hidden');
+    syncNameInputs();
     const c = safeGame()?.getCrystals() || 0;
     document.getElementById('onDuelWallet').textContent = `💎 ${c}`;
     document.getElementById('onSetupBox').style.display = 'flex';

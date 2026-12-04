@@ -1,7 +1,8 @@
 /* =========================================================
    ARKANOID NEÓN — MÓDULO ONLINE (FIREBASE REALTIME DB)
-   - 4 Rankings Globales (Campaña, Pesadilla, Infinito, 1v1)
-   - Estilo Arcade Clásico: cada partida guarda su propia marca y nombre
+   - Registro único de Nick al inicio (y cambio rápido desde el menú)
+   - Guardado automático en Ranking Global al perder (sin 3 iniciales)
+   - 4 Rankings Globales estilo Arcade (Campaña, Pesadilla, Infinito, 1v1)
    - Duelo 1 vs 1 con Salas, Apuestas 💎, Ataques y Anti-Abandono
    ========================================================= */
 (() => {
@@ -12,15 +13,13 @@
   const NAME_KEY = 'arkanoid_neon_online_name';
   const PID_KEY = 'arkanoid_neon_online_pid';
 
-  let playerName = (localStorage.getItem(NAME_KEY) || 'NEO').toUpperCase().slice(0, 10);
+  let savedRawName = (localStorage.getItem(NAME_KEY) || '').trim();
+  let playerName = savedRawName ? savedRawName.toUpperCase().slice(0, 10) : '';
   let playerId = localStorage.getItem(PID_KEY);
   if (!playerId) {
     playerId = 'p_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     localStorage.setItem(PID_KEY, playerId);
   }
-
-  // Última partida jugada para poder actualizar su nombre exacto al tocar "Guardar Marca"
-  let lastRun = null; // { board, runId, score, meta }
 
   // Estado del Duelo 1v1
   const duel = {
@@ -83,43 +82,56 @@
   }
 
   function sanitizeName(raw) {
-    return String(raw || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 10) || 'NEO';
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 10);
   }
 
-  function syncNameInputs() {
-    const duelInput = document.getElementById('onNameInput');
-    const rankInput = document.getElementById('onRankNameInput');
-    const endInput = document.getElementById('onEndNameInput');
-    if (duelInput && duelInput.value !== playerName) duelInput.value = playerName;
-    if (rankInput && rankInput.value !== playerName) rankInput.value = playerName;
-    if (endInput && endInput.value !== playerName) endInput.value = playerName;
+  function getActiveName() {
+    return playerName || 'NEO';
   }
 
-  function setDefaultPlayerName(newName) {
-    playerName = sanitizeName(newName);
-    localStorage.setItem(NAME_KEY, playerName);
-    syncNameInputs();
+  function syncNickUI() {
+    const name = getActiveName();
+    const menuBadge = document.getElementById('onNickBadge');
+    if (menuBadge) menuBadge.textContent = `👤 ${name} ✎`;
+
+    const rankLabel = document.getElementById('onRankNickLabel');
+    if (rankLabel) rankLabel.textContent = name;
+
+    const duelLabel = document.getElementById('onDuelNickLabel');
+    if (duelLabel) duelLabel.textContent = name;
   }
 
-  // Guarda o actualiza el nombre de la partida que acaba de terminar en Firebase
-  async function saveLastRunWithName(chosenName) {
-    const cleanName = sanitizeName(chosenName);
-    setDefaultPlayerName(cleanName);
-    if (!lastRun) return;
+  function openNickModal(allowCancel = true) {
+    const modal = document.getElementById('onNickModal');
+    const input = document.getElementById('onNickModalInput');
+    const cancelBtn = document.getElementById('onNickCancelBtn');
+    const errEl = document.getElementById('onNickModalErr');
+    if (!modal || !input) return;
 
-    const { board, runId, score, meta } = lastRun;
-    try {
-      await fbPut(`rankings/${board}/${runId}`, {
-        playerId,
-        name: cleanName,
-        score,
-        meta,
-        updatedAt: Date.now()
-      });
-      safeGame()?.notify('RANKING GLOBAL', `${cleanName} • ${score.toLocaleString('es-AR')} PTS`, '🌍');
-    } catch {
-      safeGame()?.notify('SIN CONEXIÓN', 'No se pudo subir al Ranking Global', '⚠️');
+    input.value = playerName || '';
+    if (errEl) errEl.textContent = '';
+    if (cancelBtn) cancelBtn.style.display = allowCancel ? 'flex' : 'none';
+    modal.classList.remove('hidden');
+    setTimeout(() => input.focus(), 80);
+  }
+
+  function closeNickModal() {
+    document.getElementById('onNickModal')?.classList.add('hidden');
+  }
+
+  function confirmNickModal() {
+    const input = document.getElementById('onNickModalInput');
+    const errEl = document.getElementById('onNickModalErr');
+    const clean = sanitizeName(input?.value || '');
+    if (clean.length < 2) {
+      if (errEl) errEl.textContent = 'Escribí al menos 2 letras o números.';
+      return;
     }
+    playerName = clean;
+    localStorage.setItem(NAME_KEY, playerName);
+    syncNickUI();
+    closeNickModal();
+    safeGame()?.notify('NICK GUARDADO', `Jugando como ${playerName}`, '👤');
   }
 
   // --- Inyección de Estilos y Pantallas Online ---
@@ -129,6 +141,9 @@
 
     const style = document.createElement('style');
     style.textContent = `
+      /* Ocultar siempre el viejo selector de 3 iniciales al terminar la partida */
+      #initialsBox { display: none !important; }
+
       .on-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; width:100%; }
       .on-tab { padding:8px 4px; border-radius:9px; border:1px solid rgba(0,243,255,0.35); background:rgba(12,19,46,0.9); color:#93a6cf; font-family:var(--font-display); font-size:0.62rem; font-weight:900; cursor:pointer; }
       .on-tab.active { background:rgba(0,243,255,0.22); color:#fff; border-color:#00f3ff; box-shadow:0 0 10px rgba(0,243,255,0.35); }
@@ -143,12 +158,66 @@
       @keyframes onHitFlash { 0%,100% { border-color:#ff2a85; } 50% { border-color:#ffe600; background:rgba(255,42,133,0.45); } }
       .on-status { font-size:0.74rem; color:#7dd3fc; text-align:center; min-height:18px; }
       .on-player-row { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:9px; background:#060c22; border:1px solid rgba(255,255,255,0.12); font-size:0.78rem; }
-      #onRankList .rank-row { grid-template-columns: 34px minmax(72px, 110px) 1fr auto; }
-      #onRankList .rank-name { letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      /* Botón de Nick en el Header del Menú */
+      .on-nick-pill {
+        display:inline-flex; align-items:center; justify-content:center; gap:4px;
+        padding:5px 10px; border-radius:999px;
+        background:rgba(0,243,255,0.12); border:1px solid rgba(0,243,255,0.55);
+        color:#eef6ff; font-family:var(--font-display); font-size:0.7rem; font-weight:900;
+        cursor:pointer; max-width:138px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      }
+      .on-nick-pill:active { transform:scale(0.94); }
+
+      /* Barra compacta de Nick dentro de Ranking y Duelo */
+      .on-nick-bar {
+        display:flex; align-items:center; justify-content:space-between; gap:8px;
+        padding:9px 12px; border-radius:11px;
+        background:rgba(12,19,46,0.9); border:1px solid rgba(0,243,255,0.32);
+      }
+      .on-nick-bar-txt { font-size:0.74rem; color:#93a6cf; }
+      .on-nick-bar-txt strong { color:#00f3ff; font-family:var(--font-display); letter-spacing:0.06em; font-size:0.84rem; }
+
+      /* Modal de Registro / Cambio de Nick */
+      .on-nick-modal {
+        position:absolute; inset:0; z-index:40;
+        display:flex; align-items:center; justify-content:center; padding:20px;
+        background:rgba(3,5,16,0.92); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+      }
+      .on-nick-modal.hidden { display:none; }
+      .on-nick-box {
+        width:100%; max-width:340px; padding:18px 16px; border-radius:16px;
+        background:linear-gradient(180deg, rgba(12,20,52,0.98), rgba(8,12,32,0.98));
+        border:1.5px solid #00f3ff; box-shadow:0 0 28px rgba(0,243,255,0.32);
+        display:flex; flex-direction:column; gap:11px; text-align:center;
+      }
+      .on-nick-box h3 {
+        font-family:var(--font-display); font-size:1.1rem; font-weight:900;
+        color:#00f3ff; letter-spacing:0.08em; text-transform:uppercase;
+      }
+      .on-nick-box p { font-size:0.76rem; color:#c5d6fa; line-height:1.35; }
+      .on-nick-err { font-size:0.72rem; color:#ff5252; min-height:16px; font-weight:700; }
+
+      #onRankList .rank-row { grid-template-columns: 34px minmax(86px, 122px) 1fr auto; }
+      #onRankList .rank-name { letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     `;
     document.head.appendChild(style);
 
-    // 1. Botones en el Menú Principal
+    // 1. Pill de Nick en el Header del Menú Principal (entre Récord y Cristales)
+    const startHeader = document.querySelector('#startOverlay .fs-header');
+    const menuWallet = document.getElementById('menuWallet');
+    if (startHeader && menuWallet) {
+      const nickPill = document.createElement('button');
+      nickPill.id = 'onNickBadge';
+      nickPill.type = 'button';
+      nickPill.className = 'on-nick-pill';
+      nickPill.title = 'Cambiar Nick';
+      nickPill.textContent = `👤 ${getActiveName()} ✎`;
+      nickPill.addEventListener('click', () => openNickModal(true));
+      startHeader.insertBefore(nickPill, menuWallet);
+    }
+
+    // 2. Botones Online en el Menú Principal
     const modeStack = document.querySelector('#startOverlay .mode-stack');
     if (modeStack) {
       const duelBtn = document.createElement('button');
@@ -169,30 +238,29 @@
       clone.addEventListener('click', openGlobalRank);
     }
 
-    // 2. Caja de nombre online en pantalla Fin de Partida (si el puntaje no entró al Top 5 local)
-    const endBody = document.querySelector('#endOverlay .fs-body');
-    if (endBody && !document.getElementById('onEndGlobalBox')) {
-      const endBox = document.createElement('div');
-      endBox.id = 'onEndGlobalBox';
-      endBox.className = 'on-card';
-      endBox.style.display = 'none';
-      endBox.innerHTML = `
-        <span class="section-label">Guardar en Ranking Global</span>
-        <div class="code-row">
-          <input id="onEndNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
-          <button id="onEndNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
-        </div>
-      `;
-      endBody.appendChild(endBox);
+    // 3. Modal de Registro / Cambio de Nick
+    const nickModal = document.createElement('div');
+    nickModal.id = 'onNickModal';
+    nickModal.className = 'on-nick-modal hidden';
+    nickModal.innerHTML = `
+      <div class="on-nick-box">
+        <h3>👤 TU NICK ARCADE</h3>
+        <p>Este nombre se guarda automáticamente en el <strong>Ranking Global</strong> y en <strong>Duelos 1 vs 1</strong> (hasta 10 letras).</p>
+        <input id="onNickModalInput" class="code-input" maxlength="10" placeholder="EJ: FALKOR" style="text-transform:uppercase;text-align:center;font-weight:900;font-size:1.05rem;letter-spacing:0.12em" />
+        <div id="onNickModalErr" class="on-nick-err"></div>
+        <button id="onNickConfirmBtn" class="arcade-btn primary" type="button">⚡ Guardar y Jugar</button>
+        <button id="onNickCancelBtn" class="arcade-btn secondary sm" type="button" style="display:none">Cancelar</button>
+      </div>
+    `;
+    stage.appendChild(nickModal);
 
-      document.getElementById('onEndNameSaveBtn').addEventListener('click', () => {
-        const val = document.getElementById('onEndNameInput').value;
-        saveLastRunWithName(val);
-        endBox.style.display = 'none';
-      });
-    }
+    document.getElementById('onNickConfirmBtn').addEventListener('click', confirmNickModal);
+    document.getElementById('onNickCancelBtn').addEventListener('click', closeNickModal);
+    document.getElementById('onNickModalInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') confirmNickModal();
+    });
 
-    // 3. Barra HUD del Rival en vivo
+    // 4. Barra HUD del Rival en vivo
     const hudBar = document.createElement('div');
     hudBar.id = 'onDuelHud';
     hudBar.className = 'on-duel-hud';
@@ -203,7 +271,7 @@
     `;
     stage.appendChild(hudBar);
 
-    // 4. Pantalla Ranking Global (4 Pestañas + Nombre por defecto)
+    // 5. Pantalla Ranking Global (4 Pestañas)
     const rankSec = document.createElement('section');
     rankSec.id = 'onlineRankOverlay';
     rankSec.className = 'fs-screen hidden';
@@ -214,12 +282,9 @@
         <span class="version-tag">TOP 20</span>
       </div>
       <div class="fs-body">
-        <div class="on-card">
-          <span class="section-label">Tu Nombre por Defecto</span>
-          <div class="code-row">
-            <input id="onRankNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
-            <button id="onRankNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
-          </div>
+        <div class="on-nick-bar">
+          <span class="on-nick-bar-txt">Jugando como: <strong id="onRankNickLabel">${getActiveName()}</strong></span>
+          <button id="onRankChangeNickBtn" class="arcade-btn sm" style="width:auto;padding:6px 10px" type="button">✎ Cambiar</button>
         </div>
         <div class="on-tabs" id="onRankTabs">
           <button type="button" class="on-tab active" data-tab="campaign">Campaña</button>
@@ -233,7 +298,7 @@
     `;
     stage.appendChild(rankSec);
 
-    // 5. Pantalla Duelo 1 vs 1
+    // 6. Pantalla Duelo 1 vs 1
     const duelSec = document.createElement('section');
     duelSec.id = 'onlineDuelOverlay';
     duelSec.className = 'fs-screen hidden';
@@ -244,12 +309,9 @@
         <div id="onDuelWallet" class="wallet-badge">💎 0</div>
       </div>
       <div class="fs-body">
-        <div class="on-card">
-          <span class="section-label">Tu Nombre Arcade</span>
-          <div class="code-row">
-            <input id="onNameInput" class="code-input" maxlength="10" value="${playerName}" placeholder="TU NOMBRE" style="text-transform:uppercase;font-weight:900" />
-            <button id="onDuelNameSaveBtn" class="arcade-btn primary sm" style="width:auto;padding:10px 14px" type="button">Guardar</button>
-          </div>
+        <div class="on-nick-bar">
+          <span class="on-nick-bar-txt">Tu Nick: <strong id="onDuelNickLabel">${getActiveName()}</strong></span>
+          <button id="onDuelChangeNickBtn" class="arcade-btn sm" style="width:auto;padding:6px 10px" type="button">✎ Cambiar</button>
         </div>
 
         <div id="onSetupBox" style="display:flex;flex-direction:column;gap:10px">
@@ -290,6 +352,7 @@
       rankSec.classList.add('hidden');
       safeGame()?.goMenu();
     });
+    document.getElementById('onRankChangeNickBtn').addEventListener('click', () => openNickModal(true));
     document.getElementById('onRankTabs').addEventListener('click', (e) => {
       const btn = e.target.closest('.on-tab');
       if (!btn) return;
@@ -297,36 +360,9 @@
       document.querySelectorAll('#onRankTabs .on-tab').forEach(b => b.classList.toggle('active', b === btn));
       loadGlobalRank();
     });
-    document.getElementById('onRankNameSaveBtn').addEventListener('click', () => {
-      const val = document.getElementById('onRankNameInput').value;
-      setDefaultPlayerName(val);
-      safeGame()?.notify('NOMBRE GUARDADO', `Próximas partidas: ${playerName}`, '✅');
-    });
 
     // Eventos UI Duelo
-    document.getElementById('onNameInput').addEventListener('input', (e) => {
-      setDefaultPlayerName(e.target.value);
-    });
-    document.getElementById('onDuelNameSaveBtn').addEventListener('click', () => {
-      const val = document.getElementById('onNameInput').value;
-      setDefaultPlayerName(val);
-      setDuelStatus(`Nombre guardado: ${playerName}`);
-    });
-
-    // Al guardar las 3 iniciales al terminar una partida, actualizar ESA partida específica en Firebase
-    const saveInitialsBtn = document.getElementById('saveInitialsBtn');
-    if (saveInitialsBtn) {
-      saveInitialsBtn.addEventListener('click', () => {
-        const l0 = document.getElementById('let0')?.textContent || '';
-        const l1 = document.getElementById('let1')?.textContent || '';
-        const l2 = document.getElementById('let2')?.textContent || '';
-        const initials = (l0 + l1 + l2).trim();
-        if (initials.length === 3) {
-          saveLastRunWithName(initials);
-        }
-      });
-    }
-
+    document.getElementById('onDuelChangeNickBtn').addEventListener('click', () => openNickModal(true));
     document.getElementById('onBetBar').addEventListener('click', (e) => {
       const btn = e.target.closest('.on-bet');
       if (!btn) return;
@@ -348,6 +384,13 @@
       navigator.clipboard?.writeText(duel.code).catch(() => {});
       setDuelStatus(`¡Código ${duel.code} copiado! Pasáselo a tu rival.`);
     });
+
+    syncNickUI();
+
+    // Si es la primera vez en este dispositivo (o quedó el genérico "NEO"), pedir el Nick al entrar
+    if (!playerName || playerName === 'NEO') {
+      openNickModal(false);
+    }
   }
 
   function setDuelStatus(msg) {
@@ -359,7 +402,7 @@
   function openGlobalRank() {
     document.getElementById('startOverlay')?.classList.add('hidden');
     document.getElementById('onlineRankOverlay').classList.remove('hidden');
-    syncNameInputs();
+    syncNickUI();
     loadGlobalRank();
   }
 
@@ -392,13 +435,14 @@
   }
 
   async function submitScore(board, score, meta, isDuelWin = false) {
+    const nick = getActiveName();
     try {
       if (board === 'duel') {
         const prev = await fbGet(`rankings/duel/${playerId}`);
         const wins = (prev?.wins || 0) + (isDuelWin ? 1 : 0);
         const bestScore = Math.max(prev?.score || 0, score);
         await fbPut(`rankings/duel/${playerId}`, {
-          name: playerName,
+          name: nick,
           wins,
           score: bestScore,
           meta: `${wins} victorias`,
@@ -407,16 +451,18 @@
       } else {
         // Modo arcade clásico: cada partida tiene su propio ID único y nunca pisa las anteriores
         const runId = genRunId();
-        lastRun = { board, runId, score, meta };
         await fbPut(`rankings/${board}/${runId}`, {
           playerId,
-          name: playerName,
+          name: nick,
           score,
           meta,
           updatedAt: Date.now()
         });
+        safeGame()?.notify('RANKING GLOBAL', `${nick} • ${score.toLocaleString('es-AR')} PTS`, '🌍');
       }
-    } catch { /* offline: si luego guarda iniciales con conexión, saveLastRunWithName reintenta */ }
+    } catch {
+      /* offline: ignorar silenciosamente */
+    }
   }
 
   // --- DUELO 1 VS 1 ---
@@ -424,7 +470,7 @@
     document.getElementById('startOverlay')?.classList.add('hidden');
     const sec = document.getElementById('onlineDuelOverlay');
     sec.classList.remove('hidden');
-    syncNameInputs();
+    syncNickUI();
     const c = safeGame()?.getCrystals() || 0;
     document.getElementById('onDuelWallet').textContent = `💎 ${c}`;
     document.getElementById('onSetupBox').style.display = 'flex';
@@ -445,7 +491,7 @@
         bet: duel.bet,
         status: 'waiting',
         createdAt: Date.now(),
-        p1: { id: playerId, name: playerName, ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
+        p1: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
       };
       await fbPut(`rooms/${code}`, roomData);
       enterRoomUI(code, 'p1', duel.bet);
@@ -475,7 +521,7 @@
         return;
       }
       await fbPatch(`rooms/${code}`, {
-        p2: { id: playerId, name: playerName, ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
+        p2: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
       });
       enterRoomUI(code, 'p2', bet);
     } catch {
@@ -657,10 +703,6 @@
       safeGame()?.notify('⚔️ ¡ATAQUE ENVIADO!', `Mandaste +${count} fila(s) a ${duel.rivalName}`, '🔥');
     },
     onRunEnd({ mode, difficulty, score, levelIndex, waveNumber }) {
-      const endBox = document.getElementById('onEndGlobalBox');
-      if (endBox) endBox.style.display = 'none';
-      lastRun = null;
-
       if (duel.skipNextEndlessSubmit) {
         duel.skipNextEndlessSubmit = false;
         return;
@@ -689,13 +731,6 @@
       }
 
       submitScore(board, score, meta);
-
-      // Si el cuadro local de 3 iniciales quedó oculto, mostrar el selector online
-      const initBox = document.getElementById('initialsBox');
-      if (endBox && (!initBox || initBox.style.display === 'none')) {
-        syncNameInputs();
-        endBox.style.display = 'flex';
-      }
     }
   };
 

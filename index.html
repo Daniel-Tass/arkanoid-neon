@@ -672,8 +672,8 @@
     /* BARRA DE CONTROLES RÁPIDOS EN MENÚ */
     .quick-controls {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
       width: 100%;
     }
 
@@ -1312,6 +1312,10 @@
             <span class="qc-ico">👆</span>
             <span id="qcSensTxt">Sens 1.0x</span>
           </button>
+          <button id="qcEcoBtn" class="qc-btn off" type="button">
+            <span class="qc-ico">🔋</span>
+            <span>Ahorro</span>
+          </button>
         </div>
 
         <!-- MISIONES CORTAS -->
@@ -1841,6 +1845,7 @@
           equippedSkin: 'neon',
           achievements: [],
           vibration: true,
+          lowPower: false,
           missions: [
             { ...MISSION_POOL[0], progress: 0 },
             { ...MISSION_POOL[2], progress: 0 },
@@ -2057,30 +2062,57 @@
           src.start(now);
         }
 
-        const bassSeq = [55, 55, 65.41, 55, 73.42, 73.42, 82.41, 65.41];
-        const arpSeq = [220, 261.63, 329.63, 392, 440, 392, 329.63, 293.66];
+        const WORLD_THEMES = [
+          { // Mundo 1: Ciudad Neón (Synthwave Am)
+            bass: [55, 55, 65.41, 55, 73.42, 73.42, 82.41, 65.41],
+            arp: [220, 261.63, 329.63, 392, 440, 392, 329.63, 293.66],
+            bType: 'sawtooth', aType: 'triangle', bVol: 0.038, aVol: 0.028
+          },
+          { // Mundo 2: Forja Solar (Industrial Dm Frigio)
+            bass: [73.42, 73.42, 77.78, 73.42, 87.31, 73.42, 65.41, 77.78],
+            arp: [146.83, 220, 233.08, 220, 293.66, 233.08, 220, 174.61],
+            bType: 'sawtooth', aType: 'square', bVol: 0.042, aVol: 0.022
+          },
+          { // Mundo 3: Glaciar Ciber (Cristalino Cm)
+            bass: [65.41, 65.41, 77.78, 77.78, 98.0, 98.0, 58.27, 65.41],
+            arp: [523.25, 622.25, 783.99, 932.33, 783.99, 622.25, 587.33, 466.16],
+            bType: 'triangle', aType: 'sine', bVol: 0.04, aVol: 0.03
+          },
+          { // Mundo 4: Vacío Cuántico (Tenso F#m / Tritono)
+            bass: [46.25, 46.25, 65.41, 46.25, 55.0, 61.74, 46.25, 69.3],
+            arp: [185.0, 220.0, 261.63, 277.18, 329.63, 261.63, 220.0, 185.0],
+            bType: 'sawtooth', aType: 'triangle', bVol: 0.04, aVol: 0.026
+          }
+        ];
+        const BOSS_THEME = {
+          bass: [82.41, 82.41, 87.31, 82.41, 98.0, 82.41, 110.0, 92.5],
+          arp: [329.63, 392.0, 440.0, 466.16, 440.0, 392.0, 349.23, 329.63],
+          bType: 'sawtooth', aType: 'square', bVol: 0.044, aVol: 0.024
+        };
 
         function tick() {
           if (!musicOn || !ctx || ctx.state !== 'running') return;
           const now = ctx.currentTime;
+          const theme = boss ? BOSS_THEME : (WORLD_THEMES[getActiveWorldIdx()] || WORLD_THEMES[0]);
           const b = ctx.createOscillator();
           const bg = ctx.createGain();
-          b.type = 'sawtooth';
-          b.frequency.setValueAtTime(bassSeq[step % bassSeq.length] * (feverTime > 0 ? 1.12 : 1), now);
-          bg.gain.setValueAtTime(0.038, now);
+          b.type = theme.bType;
+          b.frequency.setValueAtTime(theme.bass[step % theme.bass.length] * (feverTime > 0 ? 1.12 : 1), now);
+          bg.gain.setValueAtTime(theme.bVol, now);
           bg.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
           b.connect(bg); bg.connect(ctx.destination);
           b.start(now); b.stop(now + 0.17);
 
-          if (step % 2 === 0) {
+          if (step % 2 === 0 || boss) {
             const a = ctx.createOscillator();
             const ag = ctx.createGain();
-            a.type = 'triangle';
-            a.frequency.setValueAtTime(arpSeq[(step / 2) % arpSeq.length] * (feverTime > 0 ? 1.25 : 1), now);
-            ag.gain.setValueAtTime(0.028, now);
-            ag.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            a.type = theme.aType;
+            const arpIdx = boss ? step : Math.floor(step / 2);
+            a.frequency.setValueAtTime(theme.arp[arpIdx % theme.arp.length] * (feverTime > 0 ? 1.25 : 1), now);
+            ag.gain.setValueAtTime(theme.aVol, now);
+            ag.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
             a.connect(ag); ag.connect(ctx.destination);
-            a.start(now); a.stop(now + 0.15);
+            a.start(now); a.stop(now + 0.14);
           }
 
           if (step % 4 === 0) {
@@ -2208,6 +2240,7 @@
       const qcVibBtn = document.getElementById('qcVibBtn');
       const qcSensBtn = document.getElementById('qcSensBtn');
       const qcSensTxt = document.getElementById('qcSensTxt');
+      const qcEcoBtn = document.getElementById('qcEcoBtn');
 
       let gameState = STATE.START;
       let gameMode = MODE.CAMPAIGN;
@@ -2230,6 +2263,7 @@
       let feverCharge = 0;
       let feverTime = 0;
       let iceSlowTimer = 0;
+      let paddleFreezeTimer = 0;
       let bossWarningTimer = 0;
       let bossWarningName = '';
       let bossWarningWorld = '';
@@ -2298,6 +2332,7 @@
       // 7. UTILIDADES Y HUD
       // =========================================================
       const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const glow = (v) => (save.lowPower ? 0 : v);
 
       function drawRoundRect(c, x, y, w, h, r) {
         const rad = Math.min(r, w / 2, h / 2);
@@ -2360,7 +2395,10 @@
       }
 
       function spawnParticles(x, y, color, count = 11, withShards = false) {
-        for (let i = 0; i < count; i++) {
+        const maxP = save.lowPower ? 40 : 100;
+        const actual = save.lowPower ? Math.max(3, Math.ceil(count * 0.45)) : count;
+        if (particles.length >= maxP) particles.splice(0, Math.min(particles.length, actual));
+        for (let i = 0; i < actual; i++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 55 + Math.random() * 215;
           particles.push({
@@ -2400,6 +2438,7 @@
         qcSfxBtn.classList.toggle('off', !sOn);
         qcVibBtn.classList.toggle('off', !save.vibration);
         qcSensTxt.textContent = `Sens ${save.touchSens.toFixed(1)}x`;
+        if (qcEcoBtn) qcEcoBtn.classList.toggle('off', !save.lowPower);
       }
 
       function updateHUD() {
@@ -2469,6 +2508,13 @@
           c.textContent = `❄ ${iceSlowTimer.toFixed(1)}s`;
           activePuBar.appendChild(c);
         }
+        if (paddleFreezeTimer > 0) {
+          const c = document.createElement('span');
+          c.className = 'pu-chip';
+          c.style.color = '#38bdf8';
+          c.textContent = `🧊 ${paddleFreezeTimer.toFixed(1)}s`;
+          activePuBar.appendChild(c);
+        }
       }
 
       function setOverlayState(next) {
@@ -2496,6 +2542,7 @@
       function resetTimers(applyInitialShield = true) {
         for (const k of Object.keys(timers)) timers[k] = 0;
         iceSlowTimer = 0;
+        paddleFreezeTimer = 0;
         const baseW = getBasePaddleW();
         paddle.w = baseW;
         paddle.targetW = baseW;
@@ -2590,13 +2637,15 @@
               x: W / 2, y: PLAY_TOP + 106, r: 34, vx: 108 + lv.world * 12,
               hp: maxHp, maxHp,
               shieldX: W / 2, shieldW: 84, shieldDir: 1,
-              shootCd: 1.8, warnTimer: 0, spawnCd: 5.8
+              shootCd: 1.8, warnTimer: 0, spawnCd: 5.8,
+              shotCycle: 0, tpCd: 5.2, tpWarn: 0
             };
           } else {
             boss = {
               kind: 'final', name: lv.bossName, world: lv.world,
               x: W / 2, y: PLAY_TOP + 124, r: 40, vx: 122 + lv.world * 14,
               hp: maxHp, maxHp, angle: 0, shootCd: 1.5, warnTimer: 0,
+              spawnCd: 6.5, shotCycle: 0, tpCd: 5.0, tpWarn: 0,
               shields: [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]
             };
           }
@@ -3378,8 +3427,9 @@
           return;
         }
 
-        if (keys.left) paddle.x = clamp(paddle.x - 520 * dt, 8, W - paddle.w - 8);
-        if (keys.right) paddle.x = clamp(paddle.x + 520 * dt, 8, W - paddle.w - 8);
+        const keySpd = paddleFreezeTimer > 0 ? 240 : 520;
+        if (keys.left) paddle.x = clamp(paddle.x - keySpd * dt, 8, W - paddle.w - 8);
+        if (keys.right) paddle.x = clamp(paddle.x + keySpd * dt, 8, W - paddle.w - 8);
 
         aimAngle = -Math.PI / 2 + Math.sin(timeAcc * 2.35) * 0.68;
 
@@ -3441,6 +3491,10 @@
           iceSlowTimer = Math.max(0, iceSlowTimer - dt);
           updatePuChips();
         }
+        if (paddleFreezeTimer > 0) {
+          paddleFreezeTimer = Math.max(0, paddleFreezeTimer - dt);
+          updatePuChips();
+        }
 
         if (gameMode === MODE.ENDLESS && !balls.some(b => b.stuck)) {
           waveTimer -= dt;
@@ -3477,8 +3531,26 @@
           fireLasers();
         }
 
-        // JEFES CON TELEGRAPHING (0.55s DE AVISO PREVIO)
+        // JEFES CON IDENTIDAD Y ATAQUES ÚNICOS POR MUNDO
         if (boss) {
+          // Teletransporte exclusivo de Jefes del Mundo 4 (Vacío Cuántico)
+          if (boss.world === 3) {
+            if (boss.tpWarn > 0) {
+              boss.tpWarn -= dt;
+              if (boss.tpWarn <= 0) {
+                spawnShockwave(boss.x, boss.y, '#a855f7', 58);
+                boss.x = 95 + Math.random() * (W - 190);
+                spawnShockwave(boss.x, boss.y, '#2cff7b', 64);
+                spawnParticles(boss.x, boss.y, '#a855f7', 12);
+                AudioEngine.portal();
+                boss.tpCd = boss.kind === 'final' ? 4.8 : 5.6;
+              }
+            } else {
+              boss.tpCd -= dt;
+              if (boss.tpCd <= 0) boss.tpWarn = 0.55;
+            }
+          }
+
           if (boss.kind === 'mini') {
             boss.x += boss.vx * dt;
             if (boss.x < 75) { boss.x = 75; boss.vx = Math.abs(boss.vx); }
@@ -3491,7 +3563,17 @@
             if (boss.warnTimer > 0) {
               boss.warnTimer -= dt;
               if (boss.warnTimer <= 0) {
-                bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: 225 + boss.world * 15, r: 6 });
+                boss.shotCycle = (boss.shotCycle || 0) + 1;
+                const bSpd = 225 + boss.world * 15;
+                if (boss.world === 1) {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 8.5, kind: 'magma' });
+                } else if (boss.world === 2 && boss.shotCycle % 2 === 1) {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd + 25, r: 7.5, kind: 'cryo' });
+                } else if (boss.world === 3) {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 6.5, kind: 'void', phase: timeAcc * 5 });
+                } else {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 6, kind: 'normal' });
+                }
                 boss.shootCd = 1.85;
               }
             } else {
@@ -3508,7 +3590,7 @@
               const col = 1 + Math.floor(Math.random() * 7);
               const spawnType = boss.world === 1 ? 12 : (boss.world === 2 ? 13 : (boss.world === 3 ? 15 : 4));
               bricks.push(makeBrick(col, 5, spawnType));
-              spawnParticles(W / 2, PLAY_TOP + 170, '#ffe600', 8);
+              spawnParticles(W / 2, PLAY_TOP + 170, WORLDS[boss.world].accent, 8);
             }
           } else {
             const p2 = boss.hp <= boss.maxHp / 2;
@@ -3517,18 +3599,57 @@
             if (boss.x > W - 85) { boss.x = W - 85; boss.vx = -Math.abs(boss.vx); }
             boss.angle += (p2 ? 2.55 : 1.55) * dt;
 
+            // Solaris Prime (Mundo 2) invoca bloques de Magma
+            if (boss.world === 1) {
+              boss.spawnCd -= dt;
+              if (boss.spawnCd <= 0) {
+                boss.spawnCd = p2 ? 5.2 : 7.0;
+                const col = 1 + Math.floor(Math.random() * 7);
+                bricks.push(makeBrick(col, 6, 12));
+                spawnParticles(boss.x, boss.y + boss.r, '#ff7b00', 10);
+              }
+            }
+
             if (boss.warnTimer > 0) {
               boss.warnTimer -= dt;
               if (boss.warnTimer <= 0) {
-                const bSpd = (p2 ? 280 : 235) + boss.world * 14;
-                bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 6.5 });
-                if (p2) {
-                  bossShots.push(
-                    { x: boss.x - 14, y: boss.y + boss.r, vx: -64, vy: bSpd - 20, r: 5.5 },
-                    { x: boss.x + 14, y: boss.y + boss.r, vx: 64, vy: bSpd - 20, r: 5.5 }
-                  );
+                boss.shotCycle = (boss.shotCycle || 0) + 1;
+                const bSpd = (p2 ? 278 : 235) + boss.world * 14;
+                if (boss.world === 1) {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 9, kind: 'magma' });
+                  if (p2) {
+                    bossShots.push(
+                      { x: boss.x - 16, y: boss.y + boss.r, vx: -68, vy: bSpd - 18, r: 7, kind: 'magma' },
+                      { x: boss.x + 16, y: boss.y + boss.r, vx: 68, vy: bSpd - 18, r: 7, kind: 'magma' }
+                    );
+                  }
+                } else if (boss.world === 2) {
+                  const isCryo = boss.shotCycle % 2 === 1;
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd + (isCryo ? 20 : 0), r: isCryo ? 8 : 6.5, kind: isCryo ? 'cryo' : 'normal' });
+                  if (p2) {
+                    bossShots.push(
+                      { x: boss.x - 14, y: boss.y + boss.r, vx: -62, vy: bSpd - 15, r: 6.5, kind: 'cryo' },
+                      { x: boss.x + 14, y: boss.y + boss.r, vx: 62, vy: bSpd - 15, r: 6.5, kind: 'cryo' }
+                    );
+                  }
+                } else if (boss.world === 3) {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 7, kind: 'void', phase: timeAcc * 5 });
+                  if (p2) {
+                    bossShots.push(
+                      { x: boss.x - 14, y: boss.y + boss.r, vx: -58, vy: bSpd - 18, r: 6, kind: 'void', phase: timeAcc * 5 + 1.5 },
+                      { x: boss.x + 14, y: boss.y + boss.r, vx: 58, vy: bSpd - 18, r: 6, kind: 'void', phase: timeAcc * 5 + 3.0 }
+                    );
+                  }
+                } else {
+                  bossShots.push({ x: boss.x, y: boss.y + boss.r, vx: 0, vy: bSpd, r: 6.5, kind: 'normal' });
+                  if (p2) {
+                    bossShots.push(
+                      { x: boss.x - 14, y: boss.y + boss.r, vx: -64, vy: bSpd - 20, r: 5.5, kind: 'normal' },
+                      { x: boss.x + 14, y: boss.y + boss.r, vx: 64, vy: bSpd - 20, r: 5.5, kind: 'normal' }
+                    );
+                  }
                 }
-                boss.shootCd = p2 ? 1.25 : 1.75;
+                boss.shootCd = p2 ? 1.28 : 1.75;
               }
             } else {
               boss.shootCd -= dt;
@@ -3542,15 +3663,30 @@
 
         for (let i = bossShots.length - 1; i >= 0; i--) {
           const s = bossShots[i];
-          s.x += s.vx * dt; s.y += s.vy * dt;
+          if (s.kind === 'void') {
+            s.x += (s.vx + Math.sin(timeAcc * 7 + (s.phase || 0)) * 95) * dt;
+          } else {
+            s.x += s.vx * dt;
+          }
+          s.y += s.vy * dt;
           if (s.y > PLAY_BOTTOM + 10) { bossShots.splice(i, 1); continue; }
           if (
             s.x + s.r > paddle.x && s.x - s.r < paddle.x + paddle.w &&
             s.y + s.r > paddle.y && s.y - s.r < paddle.y + paddle.h
           ) {
             bossShots.splice(i, 1);
-            loseLife();
-            return;
+            if (s.kind === 'cryo') {
+              paddleFreezeTimer = 2.2;
+              AudioEngine.ice();
+              vibrate([25, 20, 25]);
+              triggerFlash('#38bdf8', 0.22);
+              spawnParticles(paddle.x + paddle.w / 2, paddle.y, '#7dd3fc', 12);
+              addFloatingText(paddle.x + paddle.w / 2, paddle.y - 24, '❄ PALETA CONGELADA', '#7dd3fc');
+              updatePuChips();
+            } else {
+              loseLife();
+              return;
+            }
           }
         }
 
@@ -3790,7 +3926,9 @@
         }
 
         // Partículas congruentes por mundo
-        for (const p of bgParticles) {
+        const bgStep = save.lowPower ? 2 : 1;
+        for (let bi = 0; bi < bgParticles.length; bi += bgStep) {
+          const p = bgParticles[bi];
           c.save();
           c.globalAlpha = p.alpha;
           c.fillStyle = wObj.star;
@@ -3893,7 +4031,7 @@
         ctx.strokeStyle = borderCol;
         ctx.globalAlpha = feverTime > 0 ? 0.95 : (0.4 + edgeGlow * 0.58);
         ctx.lineWidth = feverTime > 0 ? 5 : (2 + edgeGlow * 3);
-        ctx.shadowBlur = feverTime > 0 ? 26 : (12 + edgeGlow * 18);
+        ctx.shadowBlur = glow(feverTime > 0 ? 26 : (12 + edgeGlow * 18));
         ctx.shadowColor = borderCol;
         ctx.strokeRect(4, PLAY_TOP, W - 8, PLAY_BOTTOM - PLAY_TOP);
         ctx.restore();
@@ -3967,7 +4105,7 @@
           ctx.save();
           ctx.strokeStyle = '#00e5a8';
           ctx.lineWidth = 4;
-          ctx.shadowBlur = 14;
+          ctx.shadowBlur = glow(14);
           ctx.shadowColor = '#00e5a8';
           ctx.beginPath(); ctx.moveTo(10, PLAY_BOTTOM - 4); ctx.lineTo(W - 10, PLAY_BOTTOM - 4); ctx.stroke();
           ctx.restore();
@@ -3991,7 +4129,7 @@
             const cy = br.y + br.h / 2;
             ctx.strokeStyle = br.color;
             ctx.lineWidth = 3;
-            ctx.shadowBlur = 14;
+            ctx.shadowBlur = glow(14);
             ctx.shadowColor = br.color;
             ctx.beginPath();
             ctx.ellipse(cx, cy, br.w * 0.44, br.h * 0.44, 0, 0, Math.PI * 2);
@@ -4006,7 +4144,7 @@
             ctx.fill();
           } else {
             ctx.fillStyle = br.color;
-            ctx.shadowBlur = br.type === 12 ? (10 + Math.sin(timeAcc * 8) * 6) : 8;
+            ctx.shadowBlur = glow(br.type === 12 ? (10 + Math.sin(timeAcc * 8) * 6) : 8);
             ctx.shadowColor = br.color;
             drawRoundRect(ctx, br.x, br.y, br.w, br.h, 5);
             ctx.fill();
@@ -4051,7 +4189,7 @@
               ctx.stroke();
             } else if (br.type === 8) {
               ctx.fillStyle = '#e2e8f0';
-              ctx.shadowBlur = 6;
+              ctx.shadowBlur = glow(6);
               ctx.shadowColor = '#ffffff';
               ctx.fillRect(br.x + 1, br.y + br.h - 5, br.w - 2, 5);
             }
@@ -4083,17 +4221,69 @@
           ctx.fillRect(bx, by, bw, 11);
           const col = boss.kind === 'mini' ? '#ff7b00' : '#ff2a85';
           ctx.fillStyle = col;
-          ctx.shadowBlur = 12;
+          ctx.shadowBlur = glow(12);
           ctx.shadowColor = col;
           ctx.fillRect(bx, by, bw * Math.max(0, boss.hp / boss.maxHp), 11);
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 1;
           ctx.strokeRect(bx, by, bw, 11);
 
-          ctx.fillStyle = col;
-          ctx.shadowBlur = 22;
-          ctx.shadowColor = col;
-          if (boss.kind === 'mini') {
+          const bPal = [
+            { body: boss.kind === 'mini' ? '#00f3ff' : '#ff2a85', core: '#ffe600', orb: '#00f3ff' },
+            { body: boss.kind === 'mini' ? '#ff5500' : '#ff2200', core: '#ffe600', orb: '#ff9900' },
+            { body: boss.kind === 'mini' ? '#38bdf8' : '#7dd3fc', core: '#ffffff', orb: '#e0f2fe' },
+            { body: boss.kind === 'mini' ? '#a855f7' : '#7e22ce', core: '#2cff7b', orb: '#2cff7b' }
+          ][boss.world] || { body: col, core: '#ffe600', orb: '#00f3ff' };
+
+          if (boss.tpWarn > 0) {
+            ctx.globalAlpha = 0.35 + Math.abs(Math.sin(timeAcc * 32)) * 0.65;
+          }
+
+          ctx.fillStyle = bPal.body;
+          ctx.shadowBlur = glow( glow(22));
+          ctx.shadowColor = bPal.body;
+
+          // Forma única del cuerpo según el Mundo
+          if (boss.world === 1) {
+            // Forja Solar: Sol volcánico con púas
+            const spikes = boss.kind === 'final' ? 10 : 8;
+            ctx.beginPath();
+            for (let i = 0; i < spikes * 2; i++) {
+              const rad = i % 2 === 0 ? boss.r * 1.12 : boss.r * 0.78;
+              const a = (i * Math.PI) / spikes + timeAcc * (boss.kind === 'final' ? 1.2 : 0.7);
+              const px = boss.x + Math.cos(a) * rad;
+              const py = boss.y + Math.sin(a) * rad;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else if (boss.world === 2) {
+            // Glaciar Ciber: Hexágono / Cristal polar
+            const sides = 6;
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+              const a = (i * Math.PI * 2) / sides + timeAcc * 0.5;
+              const px = boss.x + Math.cos(a) * boss.r;
+              const py = boss.y + Math.sin(a) * boss.r;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          } else if (boss.world === 3) {
+            // Vacío Cuántico: Vórtice oscuro con anillo giratorio
+            ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#2cff7b';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 7]);
+            ctx.beginPath();
+            ctx.arc(boss.x, boss.y, boss.r + 7, timeAcc * 2.5, timeAcc * 2.5 + Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (boss.kind === 'mini') {
+            // Ciudad Neón Mini-Jefe: Prisma rombo
             ctx.beginPath();
             ctx.moveTo(boss.x, boss.y - boss.r);
             ctx.lineTo(boss.x + boss.r, boss.y);
@@ -4101,21 +4291,22 @@
             ctx.lineTo(boss.x - boss.r, boss.y);
             ctx.closePath();
             ctx.fill();
+          } else {
+            // Ciudad Neón Jefe Final: Núcleo Omega
+            ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r, 0, Math.PI * 2); ctx.fill();
+          }
 
-            ctx.fillStyle = '#ffe600';
-            ctx.beginPath(); ctx.arc(boss.x, boss.y, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = bPal.core;
+          ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r * 0.38, 0, Math.PI * 2); ctx.fill();
 
-            ctx.fillStyle = '#ffe600';
-            ctx.shadowColor = '#ffe600';
+          if (boss.kind === 'mini') {
+            ctx.fillStyle = bPal.orb;
+            ctx.shadowColor = bPal.orb;
             drawRoundRect(ctx, boss.shieldX - boss.shieldW / 2, boss.y + boss.r + 22, boss.shieldW, 10, 5);
             ctx.fill();
           } else {
-            ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffe600';
-            ctx.beginPath(); ctx.arc(boss.x, boss.y, boss.r * 0.42, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = '#00f3ff';
-            ctx.shadowColor = '#00f3ff';
+            ctx.fillStyle = bPal.orb;
+            ctx.shadowColor = bPal.orb;
             for (const off of boss.shields) {
               const ox = boss.x + Math.cos(boss.angle + off) * 66;
               const oy = boss.y + Math.sin(boss.angle + off) * 66;
@@ -4127,16 +4318,21 @@
 
         for (const s of bossShots) {
           ctx.save();
-          ctx.fillStyle = '#ff3b3b';
-          ctx.shadowBlur = 12; ctx.shadowColor = '#ff3b3b';
+          const sCol = s.kind === 'cryo' ? '#38bdf8' : (s.kind === 'magma' ? '#ff7b00' : (s.kind === 'void' ? '#c084fc' : '#ff3b3b'));
+          ctx.fillStyle = sCol;
+          ctx.shadowBlur = glow( glow(12)); ctx.shadowColor = sCol;
           ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+          if (s.kind === 'cryo' || s.kind === 'magma') {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.4, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.restore();
         }
 
         for (const l of lasers) {
           ctx.save();
           ctx.fillStyle = '#ff2a85';
-          ctx.shadowBlur = 12; ctx.shadowColor = '#ff2a85';
+          ctx.shadowBlur = glow(12); ctx.shadowColor = '#ff2a85';
           ctx.fillRect(l.x - 2, l.y - 12, 4, 18);
           ctx.restore();
         }
@@ -4145,7 +4341,7 @@
           ctx.save();
           ctx.translate(cr.x, cr.y);
           ctx.fillStyle = '#7dd3fc';
-          ctx.shadowBlur = 12; ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = glow(12); ctx.shadowColor = '#00f3ff';
           ctx.beginPath();
           ctx.moveTo(0, -cr.r);
           ctx.lineTo(cr.r * 0.8, 0);
@@ -4159,7 +4355,7 @@
         for (const d of drops) {
           ctx.save();
           ctx.fillStyle = d.color;
-          ctx.shadowBlur = 12; ctx.shadowColor = d.color;
+          ctx.shadowBlur = glow(12); ctx.shadowColor = d.color;
           drawRoundRect(ctx, d.x - d.w / 2, d.y - d.h / 2, d.w, d.h, 9);
           ctx.fill();
           ctx.fillStyle = (d.color === '#ff2a85' || d.color === '#a855f7' || d.color === '#ff3b3b' || d.color === '#ff5252') ? '#ffffff' : '#050714';
@@ -4178,7 +4374,7 @@
             ctx.strokeStyle = timers.magnet > 0 ? '#a855f7' : skin.pad;
             ctx.lineWidth = 2;
             ctx.setLineDash([7, 7]);
-            ctx.shadowBlur = 10; ctx.shadowColor = ctx.strokeStyle;
+            ctx.shadowBlur = glow(10); ctx.shadowColor = ctx.strokeStyle;
             ctx.beginPath();
             ctx.moveTo(stuckBall.x, stuckBall.y);
             ctx.lineTo(stuckBall.x + Math.cos(aimAngle) * 165, stuckBall.y + Math.sin(aimAngle) * 165);
@@ -4196,9 +4392,9 @@
 
         // PALETA
         ctx.save();
-        const padCol = timers.laser > 0 ? '#ff2a85' : (timers.magnet > 0 ? '#a855f7' : skin.pad);
+        const padCol = paddleFreezeTimer > 0 ? '#7dd3fc' : (timers.laser > 0 ? '#ff2a85' : (timers.magnet > 0 ? '#a855f7' : skin.pad));
         ctx.fillStyle = padCol;
-        ctx.shadowBlur = 16; ctx.shadowColor = padCol;
+        ctx.shadowBlur = glow(16); ctx.shadowColor = padCol;
         drawRoundRect(ctx, paddle.x, paddle.y, paddle.w, paddle.h, 8);
         ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
@@ -4224,7 +4420,7 @@
           ctx.globalAlpha = 1;
           ctx.save();
           ctx.fillStyle = bCol;
-          ctx.shadowBlur = feverTime > 0 ? 22 : 16;
+          ctx.shadowBlur = glow(feverTime > 0 ? 22 : 16);
           ctx.shadowColor = bCol;
           ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
@@ -4257,7 +4453,7 @@
           ctx.save();
           ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
           ctx.fillStyle = ft.color;
-          ctx.shadowBlur = 8; ctx.shadowColor = ft.color;
+          ctx.shadowBlur = glow(8); ctx.shadowColor = ft.color;
           ctx.font = '900 13px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(ft.text, ft.x, ft.y);
@@ -4297,13 +4493,13 @@
 
           ctx.textAlign = 'center';
           ctx.fillStyle = flash ? '#ffe600' : '#ff3b3b';
-          ctx.shadowBlur = 18;
+          ctx.shadowBlur = glow(18);
           ctx.shadowColor = '#ff2a40';
           ctx.font = '900 34px "Trebuchet MS", sans-serif';
           ctx.fillText('⚠ WARNING ⚠', W / 2, bandY - 2);
 
           ctx.fillStyle = '#ffffff';
-          ctx.shadowBlur = 10;
+          ctx.shadowBlur = glow(10);
           ctx.shadowColor = '#00f3ff';
           ctx.font = '900 18px "Trebuchet MS", sans-serif';
           ctx.fillText(bossWarningName, W / 2, bandY + 26);
@@ -4699,7 +4895,7 @@
       // =========================================================
       function resizeCanvas() {
         const rect = phoneStage.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const dpr = Math.min(window.devicePixelRatio || 1, save.lowPower ? 1.25 : 2.5);
         canvas.width = Math.max(1, Math.floor(rect.width * dpr));
         canvas.height = Math.max(1, Math.floor(rect.height * dpr));
         ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
@@ -4712,12 +4908,14 @@
       function movePaddleToClientX(clientX) {
         const rect = canvas.getBoundingClientRect();
         const relX = ((clientX - rect.left) / rect.width) * W;
-        paddle.x = clamp(relX - paddle.w / 2, 8, W - paddle.w - 8);
+        const target = clamp(relX - paddle.w / 2, 8, W - paddle.w - 8);
+        paddle.x = paddleFreezeTimer > 0 ? paddle.x + (target - paddle.x) * 0.32 : target;
       }
 
       function movePaddleByDeltaX(deltaClientX) {
         const rect = canvas.getBoundingClientRect();
-        const logicalDelta = (deltaClientX / rect.width) * W * save.touchSens;
+        const mult = paddleFreezeTimer > 0 ? 0.42 : 1.0;
+        const logicalDelta = (deltaClientX / rect.width) * W * save.touchSens * mult;
         paddle.x = clamp(paddle.x + logicalDelta, 8, W - paddle.w - 8);
       }
 
@@ -4971,6 +5169,16 @@
         syncQuickControls();
         vibrate(12);
       });
+      if (qcEcoBtn) {
+        qcEcoBtn.addEventListener('click', () => {
+          save.lowPower = !save.lowPower;
+          persistSave();
+          resizeCanvas();
+          syncQuickControls();
+          vibrate(12);
+          showToast('MODO AHORRO', save.lowPower ? 'Activado: menos batería y más FPS' : 'Desactivado: brillo neón al máximo', '🔋');
+        });
+      }
 
       // =========================================================
       // 17. BUCLE PRINCIPAL

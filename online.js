@@ -1,8 +1,8 @@
 /* =========================================================
-   ARKANOID NEÓN — MÓDULO ONLINE V4.2 (FIREBASE REALTIME DB)
+   ARKANOID NEÓN — MÓDULO ONLINE V4.3 (FIREBASE REALTIME DB)
    - Registro único de Nick al inicio (y cambio rápido desde el menú)
    - Guardado automático en Ranking Global al perder (sin 3 iniciales)
-   - 4 Rankings Globales con filtro: Todas las partidas / Mejor por Nick
+   - 5 Rankings Globales (Campaña, Pesadilla, Infinito, Diario, 1v1) con filtro
    - Duelo 1 vs 1: Salas Públicas y Privadas, Apuestas 💎, Sabotajes visuales
      y limpieza automática de salas viejas
    ========================================================= */
@@ -82,6 +82,12 @@
     let s = '';
     for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
     return s;
+  }
+
+  function getTodayKey() {
+    if (safeGame()?.getTodayKey) return safeGame().getTodayKey();
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function genRunId() {
@@ -180,8 +186,8 @@
       /* Ocultar siempre el viejo selector de 3 iniciales al terminar la partida */
       #initialsBox { display: none !important; }
 
-      .on-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; width:100%; }
-      .on-tab { padding:8px 4px; border-radius:9px; border:1px solid rgba(0,243,255,0.35); background:rgba(12,19,46,0.9); color:#93a6cf; font-family:var(--font-display); font-size:0.62rem; font-weight:900; cursor:pointer; }
+      .on-tabs { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; width:100%; }
+      .on-tab { padding:8px 2px; border-radius:9px; border:1px solid rgba(0,243,255,0.35); background:rgba(12,19,46,0.9); color:#93a6cf; font-family:var(--font-display); font-size:0.56rem; font-weight:900; cursor:pointer; }
       .on-tab.active { background:rgba(0,243,255,0.22); color:#fff; border-color:#00f3ff; box-shadow:0 0 10px rgba(0,243,255,0.35); }
 
       .on-filter-bar { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; width:100%; }
@@ -382,6 +388,7 @@
           <button type="button" class="on-tab active" data-tab="campaign">Campaña</button>
           <button type="button" class="on-tab" data-tab="pesadilla">Pesadilla</button>
           <button type="button" class="on-tab" data-tab="endless">Infinito</button>
+          <button type="button" class="on-tab" data-tab="daily">Diario</button>
           <button type="button" class="on-tab" data-tab="duel">1 vs 1</button>
         </div>
         <div class="on-filter-bar" id="onRankFilterBar">
@@ -540,7 +547,8 @@
     listEl.innerHTML = '';
     stEl.textContent = 'Cargando desde Firebase...';
     try {
-      const data = await fbGet(`rankings/${currentRankTab}`);
+      const path = currentRankTab === 'daily' ? `rankings/daily/${getTodayKey()}` : `rankings/${currentRankTab}`;
+      const data = await fbGet(path);
       let arr = data ? Object.values(data) : [];
       arr.sort((a, b) => (currentRankTab === 'duel' ? (b.wins - a.wins || b.score - a.score) : b.score - a.score));
 
@@ -557,7 +565,8 @@
 
       const top = arr.slice(0, 20);
       const modeLabel = (rankBestOnly && currentRankTab !== 'duel') ? 'mejores jugadores' : 'partidas';
-      stEl.textContent = top.length ? `Mostrando Top ${top.length} (${modeLabel})` : 'Sé el primero en entrar a este ranking.';
+      const dailyTag = currentRankTab === 'daily' ? ` • ${getTodayKey()}` : '';
+      stEl.textContent = top.length ? `Mostrando Top ${top.length} (${modeLabel}${dailyTag})` : `Sé el primero en entrar a este ranking${dailyTag}.`;
       top.forEach((it, idx) => {
         const row = document.createElement('div');
         row.className = 'rank-row';
@@ -591,7 +600,8 @@
         });
       } else {
         const runId = genRunId();
-        await fbPut(`rankings/${board}/${runId}`, {
+        const path = board === 'daily' ? `rankings/daily/${getTodayKey()}/${runId}` : `rankings/${board}/${runId}`;
+        await fbPut(path, {
           playerId,
           name: nick,
           score,
@@ -912,7 +922,7 @@
       const atkName = labels[duel.attacksSent % 3];
       safeGame()?.notify('⚔️ ¡SABOTAJE ENVIADO!', `${atkName} a ${duel.rivalName}`, '🔥');
     },
-    onRunEnd({ mode, difficulty, score, levelIndex, waveNumber }) {
+    onRunEnd({ mode, difficulty, score, levelIndex, waveNumber, victory }) {
       if (duel.skipNextEndlessSubmit) {
         duel.skipNextEndlessSubmit = false;
         return;
@@ -925,7 +935,10 @@
 
       let board = 'campaign';
       let meta = '';
-      if (mode === 'endless') {
+      if (mode === 'daily') {
+        board = 'daily';
+        meta = victory ? '★ Completado' : 'Intento';
+      } else if (mode === 'endless') {
         board = 'endless';
         meta = `Ol ${waveNumber}`;
       } else if (difficulty === 'pesadilla') {

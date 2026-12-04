@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Arkanoid Neón V4.0 — Edición Mundos</title>
+  <title>Arkanoid Neón V4.3 — Edición Mundos</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#060a1e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1244,7 +1244,7 @@
       <div class="fs-body">
         <div class="menu-hero">
           <h1 class="game-title">ARKANOID NEÓN</h1>
-          <span class="version-tag">V4.0 • Edición Mundos</span>
+          <span class="version-tag">V4.3 • Edición Mundos</span>
         </div>
 
         <span class="section-label">Dificultad</span>
@@ -1272,6 +1272,10 @@
           <button id="playEndlessBtn" class="arcade-btn pink hero-btn" type="button">
             <span>∞ MODO INFINITO</span>
             <small>Oleadas descendentes • Cicla los 4 Mundos</small>
+          </button>
+          <button id="playDailyBtn" class="arcade-btn hero-btn" type="button" style="border-color:#2cff7b;background:linear-gradient(135deg,rgba(44,255,123,0.18),rgba(0,243,255,0.14))">
+            <span>📅 DESAFÍO DIARIO</span>
+            <small id="dailyBtnSub">Mapa único de hoy • Premio +30 💎</small>
           </button>
         </div>
 
@@ -1317,6 +1321,10 @@
             <span>Ahorro</span>
           </button>
         </div>
+
+        <button id="openBackupBtn" class="arcade-btn sm secondary" type="button">
+          <span>💾 Respaldar / Transferir Progreso</span>
+        </button>
 
         <!-- MISIONES CORTAS -->
         <div class="missions-card">
@@ -1547,6 +1555,40 @@
         </div>
       </div>
     </section>
+  
+    <!-- =========================================================
+         PANTALLA 10: RESPALDO Y TRANSFERENCIA DE PROGRESO
+         ========================================================= -->
+    <section id="backupOverlay" class="fs-screen hidden">
+      <div class="fs-header">
+        <button id="backupBackBtn" class="fs-back-btn" type="button">◀ VOLVER</button>
+        <h2 class="fs-header-title">RESPALDO DE PROGRESO</h2>
+        <span class="version-tag">BACKUP</span>
+      </div>
+      <div class="fs-body">
+        <p class="diff-desc">Guardá tus cristales, mejoras del Taller, skins, logros y estrellas de los 32 niveles en un código para no perder nada si cambiás de celular o borrás el caché.</p>
+
+        <div class="missions-card" style="border-color:rgba(0,243,255,0.4)">
+          <div class="missions-head" style="color:#00f3ff">
+            <span>📤 Exportar Mi Progreso</span>
+            <span>Copiar y guardar</span>
+          </div>
+          <input id="backupExportInput" class="code-input" type="text" readonly placeholder="Tocá Generar Código..." />
+          <button id="backupExportBtn" class="arcade-btn primary sm" type="button">📋 Generar y Copiar Código</button>
+        </div>
+
+        <div class="missions-card" style="border-color:rgba(44,255,123,0.45)">
+          <div class="missions-head" style="color:#2cff7b">
+            <span>📥 Importar Progreso</span>
+            <span>Desde otro dispositivo</span>
+          </div>
+          <input id="backupImportInput" class="code-input" type="text" placeholder="Pegá tu código ARKSAVE-..." />
+          <button id="backupImportBtn" class="arcade-btn sm" style="border-color:#2cff7b" type="button">⚡ Restaurar Progreso</button>
+        </div>
+
+        <p id="backupStatus" class="ed-status">Tip: pegá el código en tu chat de WhatsApp personal para tenerlo siempre a mano.</p>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -1577,13 +1619,15 @@
         SHOP: 'SHOP',
         SKINS: 'SKINS',
         RANK: 'RANK',
-        EDITOR: 'EDITOR'
+        EDITOR: 'EDITOR',
+        BACKUP: 'BACKUP'
       };
 
       const MODE = {
         CAMPAIGN: 'campaign',
         ENDLESS: 'endless',
-        CUSTOM: 'custom'
+        CUSTOM: 'custom',
+        DAILY: 'daily'
       };
 
       const SENS_STEPS = [1.0, 1.2, 1.4, 1.6];
@@ -1846,6 +1890,7 @@
           achievements: [],
           vibration: true,
           lowPower: false,
+          dailyCompletedDate: '',
           missions: [
             { ...MISSION_POOL[0], progress: 0 },
             { ...MISSION_POOL[2], progress: 0 },
@@ -2226,7 +2271,8 @@
         [STATE.PAUSED]: document.getElementById('pauseOverlay'),
         [STATE.REVIVE]: document.getElementById('reviveOverlay'),
         [STATE.END]: document.getElementById('endOverlay'),
-        [STATE.EDITOR]: document.getElementById('editorOverlay')
+        [STATE.EDITOR]: document.getElementById('editorOverlay'),
+        [STATE.BACKUP]: document.getElementById('backupOverlay')
       };
 
       const pauseBtn = document.getElementById('pauseBtn');
@@ -2246,7 +2292,78 @@
       let gameMode = MODE.CAMPAIGN;
       let difficulty = 'arcade';
       let customGrid = null;
+      let dailyGrid = null;
+      let dailyWorldIdx = 0;
+      let dailyBlackHoles = [];
       let previewSkinId = save.equippedSkin;
+
+      function getTodayKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function generateDailyLevel(dateKey) {
+        let seed = 2166136261;
+        for (let i = 0; i < dateKey.length; i++) {
+          seed ^= dateKey.charCodeAt(i);
+          seed = Math.imul(seed, 16777619);
+        }
+        const rand = () => {
+          seed |= 0;
+          seed = (seed + 0x6D2B79F5) | 0;
+          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+
+        const wIdx = Math.floor(rand() * 4);
+        const specialType = wIdx === 1 ? 12 : (wIdx === 2 ? 13 : (wIdx === 3 ? 15 : 8));
+        const grid = Array.from({ length: 7 }, () => Array(9).fill(0));
+        let breakables = 0;
+
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c <= 4; c++) {
+            const p = rand();
+            let t = 0;
+            if (p < 0.22) t = 0;
+            else if (p < 0.56) t = 1 + Math.floor(rand() * 4);
+            else if (p < 0.72) t = specialType;
+            else if (p < 0.82) t = 5;
+            else if (p < 0.90) t = 7;
+            else if (p < 0.96) t = 11;
+            else t = (wIdx === 2 ? 14 : 6);
+
+            grid[r][c] = t;
+            grid[r][8 - c] = t;
+            if (t > 0 && t !== 6 && t !== 14) breakables += (c === 4 ? 1 : 2);
+          }
+        }
+        // Par de portales dinámicos garantizado en el Desafío Diario
+        grid[1][1] = 9;
+        grid[5][7] = 10;
+        if (breakables < 18) {
+          for (let c = 1; c < 8; c++) grid[2][c] = 1 + (c % 4);
+        }
+
+        const bhs = wIdx === 3
+          ? [{ x: 170 + Math.floor(rand() * 40), y: 445 }, { x: 330 + Math.floor(rand() * 40), y: 445 }]
+          : [];
+        return { world: wIdx, grid, blackHoles: bhs };
+      }
+
+      function updateDailyBtnLabel() {
+        const sub = document.getElementById('dailyBtnSub');
+        if (!sub) return;
+        const today = getTodayKey();
+        if (save.dailyCompletedDate === today) {
+          sub.textContent = `${today} • ✓ Completado (jugá para mejorar puntaje)`;
+        } else {
+          sub.textContent = `${today} • Mapa único de hoy • Premio +30 💎`;
+        }
+      }
 
       let score = 0;
       let levelStartScore = 0;
@@ -2350,6 +2467,7 @@
           return clamp(save.selectedWorld || Math.floor((save.unlockedLevel - 1) / 8), 0, 3);
         }
         if (gameMode === MODE.ENDLESS) return Math.floor((waveNumber - 1) / 5) % 4;
+        if (gameMode === MODE.DAILY) return dailyWorldIdx;
         if (gameMode === MODE.CUSTOM) return 0;
         const lv = LEVELS[levelIndex];
         return lv ? lv.world : 0;
@@ -2447,6 +2565,9 @@
         if (gameMode === MODE.ENDLESS) {
           levelLbl.textContent = 'Oleada';
           levelVal.textContent = `${waveNumber}`;
+        } else if (gameMode === MODE.DAILY) {
+          levelLbl.textContent = 'Diario';
+          levelVal.textContent = getTodayKey().slice(5);
         } else if (gameMode === MODE.CUSTOM) {
           levelLbl.textContent = 'Mapa';
           levelVal.textContent = 'EDIT';
@@ -2609,7 +2730,13 @@
         resetTimers(true);
 
         const lv = gameMode === MODE.CAMPAIGN ? LEVELS[idx] : null;
-        const grid = gameMode === MODE.CUSTOM ? customGrid : lv.grid;
+        if (gameMode === MODE.DAILY) {
+          const dGen = generateDailyLevel(getTodayKey());
+          dailyWorldIdx = dGen.world;
+          dailyGrid = dGen.grid;
+          dailyBlackHoles = dGen.blackHoles;
+        }
+        const grid = gameMode === MODE.CUSTOM ? customGrid : (gameMode === MODE.DAILY ? dailyGrid : lv.grid);
         for (let r = 0; r < grid.length; r++) {
           for (let c = 0; c < 9; c++) {
             const t = grid[r][c] || 0;
@@ -2618,8 +2745,9 @@
           }
         }
 
-        if (lv && lv.blackHoles) {
-          blackHoles = lv.blackHoles.map(bh => ({ x: bh.x, y: bh.y, r: 24, pullR: 135 }));
+        const bhList = gameMode === MODE.DAILY ? dailyBlackHoles : (lv && lv.blackHoles ? lv.blackHoles : null);
+        if (bhList) {
+          blackHoles = bhList.map(bh => ({ x: bh.x, y: bh.y, r: 24, pullR: 135 }));
         }
 
         if (lv && lv.bossType) {
@@ -2656,6 +2784,8 @@
 
         if (gameMode === MODE.CUSTOM) {
           showBanner('MAPA CUSTOM', 'MODO EDITOR');
+        } else if (gameMode === MODE.DAILY) {
+          showBanner('DESAFÍO DIARIO', `${getTodayKey()} • ${WORLDS[dailyWorldIdx].name}`);
         } else if (!lv.bossType) {
           const wNum = lv.world + 1;
           const lNum = (idx % 8) + 1;
@@ -3076,6 +3206,20 @@
         } else if (act === 'nextLevel') {
           if (gameMode === MODE.CUSTOM) {
             finishRun(true, '¡MAPA CUSTOM COMPLETADO!');
+          } else if (gameMode === MODE.DAILY) {
+            const today = getTodayKey();
+            let sub = `DESAFÍO ${today} COMPLETADO`;
+            if (save.dailyCompletedDate !== today) {
+              save.dailyCompletedDate = today;
+              save.crystals += 30;
+              save.totalCrystals += 30;
+              runCrystals += 30;
+              persistSave();
+              updateDailyBtnLabel();
+              showToast('DESAFÍO DIARIO', '¡Premio diario +30 💎!', '📅');
+              sub = `¡PREMIO DIARIO +30 💎! (${today})`;
+            }
+            finishRun(true, sub);
           } else {
             levelIndex++;
             if (levelIndex >= LEVELS.length) finishRun(true, '¡CAMPAÑA COMPLETADA!');
@@ -3102,7 +3246,9 @@
           } else {
             const meta = gameMode === MODE.ENDLESS
               ? `OLEADA ${waveNumber}`
-              : `MUNDO ${Math.floor(levelIndex / 8) + 1} • NIVEL ${(levelIndex % 8) + 1}`;
+              : (gameMode === MODE.DAILY
+                ? `DESAFÍO DIARIO (${getTodayKey()})`
+                : `MUNDO ${Math.floor(levelIndex / 8) + 1} • NIVEL ${(levelIndex % 8) + 1}`);
             finishRun(false, meta);
           }
         } else {
@@ -3155,7 +3301,15 @@
           box.style.display = 'none';
         }
 
-        window.ArkanoidOnline?.onRunEnd({ mode: gameMode, difficulty, score, levelIndex, waveNumber });
+        window.ArkanoidOnline?.onRunEnd({
+          mode: gameMode,
+          difficulty,
+          score,
+          levelIndex,
+          waveNumber,
+          victory: isVictory,
+          dailyDate: gameMode === MODE.DAILY ? getTodayKey() : null
+        });
         setOverlayState(STATE.END);
       }
 
@@ -4240,7 +4394,7 @@
           }
 
           ctx.fillStyle = bPal.body;
-          ctx.shadowBlur = glow( glow(22));
+          ctx.shadowBlur = glow(22);
           ctx.shadowColor = bPal.body;
 
           // Forma única del cuerpo según el Mundo
@@ -4320,7 +4474,7 @@
           ctx.save();
           const sCol = s.kind === 'cryo' ? '#38bdf8' : (s.kind === 'magma' ? '#ff7b00' : (s.kind === 'void' ? '#c084fc' : '#ff3b3b'));
           ctx.fillStyle = sCol;
-          ctx.shadowBlur = glow( glow(12)); ctx.shadowColor = sCol;
+          ctx.shadowBlur = glow(12); ctx.shadowColor = sCol;
           ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
           if (s.kind === 'cryo' || s.kind === 'magma') {
             ctx.fillStyle = '#ffffff';
@@ -5025,6 +5179,80 @@
         AudioEngine.unlock();
         startGame(MODE.ENDLESS);
       });
+      document.getElementById('playDailyBtn').addEventListener('click', () => {
+        AudioEngine.unlock();
+        startGame(MODE.DAILY);
+      });
+
+      // RESPALDO DE PROGRESO (EXPORTAR / IMPORTAR)
+      function encodeSaveBackup() {
+        const payload = {
+          c: save.crystals, tc: save.totalCrystals, fc: save.feversCount,
+          mr: save.maxRecord, ul: save.unlockedLevel, sw: save.selectedWorld,
+          ls: save.levelStars, up: save.upgrades, sk: save.skinsUnlocked,
+          eq: save.equippedSkin, ac: save.achievements, dc: save.dailyCompletedDate || ''
+        };
+        const json = JSON.stringify(payload);
+        const b64 = btoa(unescape(encodeURIComponent(json)));
+        return 'ARKSAVE-' + b64;
+      }
+
+      function decodeSaveBackup(code) {
+        const clean = (code || '').trim();
+        if (!clean.startsWith('ARKSAVE-')) return null;
+        try {
+          const json = decodeURIComponent(escape(atob(clean.slice(8))));
+          const p = JSON.parse(json);
+          if (!p || typeof p.c !== 'number' || !Array.isArray(p.ls)) return null;
+          return p;
+        } catch {
+          return null;
+        }
+      }
+
+      document.getElementById('openBackupBtn').addEventListener('click', () => {
+        document.getElementById('backupExportInput').value = '';
+        document.getElementById('backupImportInput').value = '';
+        document.getElementById('backupStatus').textContent = 'Tip: pegá el código en tu chat de WhatsApp personal para tenerlo siempre a mano.';
+        setOverlayState(STATE.BACKUP);
+      });
+      document.getElementById('backupBackBtn').addEventListener('click', () => setOverlayState(STATE.START));
+      document.getElementById('backupExportBtn').addEventListener('click', () => {
+        const code = encodeSaveBackup();
+        const inp = document.getElementById('backupExportInput');
+        inp.value = code;
+        const ok = copyTextSafe(code);
+        document.getElementById('backupStatus').textContent = ok
+          ? '¡Código copiado! Guardalo en WhatsApp o en tus notas.'
+          : 'Código generado arriba. Seleccionalo y copialo.';
+        AudioEngine.crystal();
+      });
+      document.getElementById('backupImportBtn').addEventListener('click', () => {
+        const raw = document.getElementById('backupImportInput').value;
+        const p = decodeSaveBackup(raw);
+        if (!p) {
+          document.getElementById('backupStatus').textContent = 'Código inválido. Debe empezar con ARKSAVE-...';
+          return;
+        }
+        save.crystals = Math.max(0, Math.floor(p.c || 0));
+        save.totalCrystals = Math.max(save.crystals, Math.floor(p.tc || 0));
+        save.feversCount = Math.max(0, Math.floor(p.fc || 0));
+        save.maxRecord = Math.max(0, Math.floor(p.mr || 0));
+        save.unlockedLevel = clamp(Math.floor(p.ul || 1), 1, LEVELS.length);
+        save.selectedWorld = clamp(Math.floor(p.sw || 0), 0, 3);
+        save.levelStars = Array.isArray(p.ls) && p.ls.length === 32 ? p.ls.map(n => clamp(Number(n) || 0, 0, 3)) : Array(32).fill(0);
+        save.upgrades = Object.assign(defaultSave().upgrades, p.up || {});
+        save.skinsUnlocked = Array.isArray(p.sk) && p.sk.length ? p.sk : ['neon'];
+        save.equippedSkin = typeof p.eq === 'string' ? p.eq : 'neon';
+        save.achievements = Array.isArray(p.ac) ? p.ac : [];
+        save.dailyCompletedDate = typeof p.dc === 'string' ? p.dc : '';
+        persistSave();
+        updateHUD();
+        updateDailyBtnLabel();
+        AudioEngine.win();
+        showToast('PROGRESO RESTAURADO', `💎 ${save.crystals} • Nivel ${save.unlockedLevel}`, '💾');
+        document.getElementById('backupStatus').textContent = '¡Progreso restaurado con éxito!';
+      });
       document.getElementById('openShopBtn').addEventListener('click', () => {
         renderShop();
         setOverlayState(STATE.SHOP);
@@ -5096,7 +5324,9 @@
       document.getElementById('reviveDeclineBtn').addEventListener('click', () => {
         const meta = gameMode === MODE.ENDLESS
           ? `OLEADA ${waveNumber}`
-          : `MUNDO ${Math.floor(levelIndex / 8) + 1} • NIVEL ${(levelIndex % 8) + 1}`;
+          : (gameMode === MODE.DAILY
+            ? `DESAFÍO DIARIO (${getTodayKey()})`
+            : `MUNDO ${Math.floor(levelIndex / 8) + 1} • NIVEL ${(levelIndex % 8) + 1}`);
         finishRun(false, meta);
       });
 
@@ -5200,6 +5430,7 @@
         resizeCanvas();
         renderMissions();
         syncQuickControls();
+        updateDailyBtnLabel();
         updateHUD();
         setOverlayState(STATE.START);
         requestAnimationFrame(loop);
@@ -5213,11 +5444,12 @@
         notify: (t, d, i) => showToast(t, d, i),
         startDuel: () => startGame(MODE.ENDLESS),
         receiveAttack: (rows) => { for (let i = 0; i < rows; i++) advanceEndlessWave(); },
-        finishDuelUI: (won, sub) => finishRun(won, sub)
+        finishDuelUI: (won, sub) => finishRun(won, sub),
+        getTodayKey
       };
     })();
   </script>
-  <script src="online.js"></script>
+  <script src="online.js?v=4.3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

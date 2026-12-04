@@ -2536,6 +2536,8 @@
           maxHp,
           regenTimer: 0,
           ghostPhase: (c + r) * 0.4,
+          portalState: 'visible',
+          portalTimer: (type === 9 || type === 10) ? (4.5 + Math.random() * 2.5) : 0,
           color: BRICK_COLORS[type] || '#00f3ff',
           alive: true
         };
@@ -3216,11 +3218,12 @@
           const dx = b.x - cx;
           const dy = b.y - cy;
           if (dx * dx + dy * dy <= BALL_R * BALL_R) {
-            // Portales
+            // Portales dinámicos (solo activos cuando están visibles)
             if (br.type === 9 || br.type === 10) {
+              if (br.portalState === 'hidden') continue;
               if (b.portalCd <= 0) {
                 const targetType = br.type === 9 ? 10 : 9;
-                const partner = bricks.find(o => o.alive && o.type === targetType);
+                const partner = bricks.find(o => o.alive && o.type === targetType && o.portalState !== 'hidden');
                 if (partner) {
                   const px = partner.x + partner.w / 2;
                   const py = partner.y + partner.h / 2;
@@ -3394,6 +3397,33 @@
               br.hp = br.maxHp;
               spawnParticles(br.x + br.w / 2, br.y + br.h / 2, '#ff7b00', 7);
               addFloatingText(br.x + br.w / 2, br.y, 'REGEN', '#ff7b00');
+            }
+          }
+          if (br.type === 9 || br.type === 10) {
+            br.portalTimer -= dt;
+            if (br.portalState === 'visible' && br.portalTimer <= 0) {
+              spawnShockwave(br.x + br.w / 2, br.y + br.h / 2, br.color, 36);
+              spawnParticles(br.x + br.w / 2, br.y + br.h / 2, br.color, 6);
+              br.portalState = 'hidden';
+              br.portalTimer = 1.1;
+            } else if (br.portalState === 'hidden' && br.portalTimer <= 0) {
+              let nx = br.x, ny = br.y;
+              for (let tries = 0; tries < 25; tries++) {
+                const tx = 22 + Math.random() * (W - br.w - 44);
+                const ty = PLAY_TOP + 42 + Math.random() * (PADDLE_Y - PLAY_TOP - 235);
+                const overlaps = bricks.some(o =>
+                  o.alive && o !== br &&
+                  tx < o.x + o.w + 8 && tx + br.w + 8 > o.x &&
+                  ty < o.y + o.h + 8 && ty + br.h + 8 > o.y
+                );
+                if (!overlaps) { nx = tx; ny = ty; break; }
+              }
+              br.x = nx;
+              br.y = ny;
+              br.portalState = 'visible';
+              br.portalTimer = 5.0 + Math.random() * 2.5;
+              spawnShockwave(br.x + br.w / 2, br.y + br.h / 2, br.color, 44);
+              spawnParticles(br.x + br.w / 2, br.y + br.h / 2, br.color, 8);
             }
           }
         }
@@ -3953,6 +3983,10 @@
           }
 
           if (br.type === 9 || br.type === 10) {
+            if (br.portalState === 'hidden') { ctx.restore(); continue; }
+            if (br.portalTimer < 1.0) {
+              ctx.globalAlpha = 0.35 + Math.abs(Math.sin(timeAcc * 22)) * 0.65;
+            }
             const cx = br.x + br.w / 2;
             const cy = br.y + br.h / 2;
             ctx.strokeStyle = br.color;

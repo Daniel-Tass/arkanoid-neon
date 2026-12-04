@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Arkanoid Neón V4.3 — Edición Mundos</title>
+  <title>Arkanoid Neón V4.4 — Edición Mundos</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#060a1e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1244,7 +1244,7 @@
       <div class="fs-body">
         <div class="menu-hero">
           <h1 class="game-title">ARKANOID NEÓN</h1>
-          <span class="version-tag">V4.3 • Edición Mundos</span>
+          <span class="version-tag">V4.4 • Edición Mundos</span>
         </div>
 
         <span class="section-label">Dificultad</span>
@@ -2384,6 +2384,11 @@
       let bossWarningTimer = 0;
       let bossWarningName = '';
       let bossWarningWorld = '';
+      let bossCinemaTimer = 0;
+      let bossCinemaMax = 2.4;
+      let bossCinemaSender = '';
+      let bossCinemaTitle = '';
+      let bossCinemaSmashed = false;
 
       let hitstopTimer = 0;
       let slowMoTimer = 0;
@@ -2722,6 +2727,7 @@
         floatingTexts = [];
         boss = null;
         bossWarningTimer = 0;
+        bossCinemaTimer = 0;
         combo = 0;
         levelStartScore = score;
         lostLifeInLevel = false;
@@ -2824,6 +2830,7 @@
         floatingTexts = [];
         boss = null;
         bossWarningTimer = 0;
+        bossCinemaTimer = 0;
         combo = 0;
         waveNumber = 1;
         waveTimer = DIFFICULTIES[difficulty].waveInterval;
@@ -2901,7 +2908,7 @@
       }
 
       function launchStuckBalls() {
-        if (bossWarningTimer > 0) return false;
+        if (bossWarningTimer > 0 || bossCinemaTimer > 0) return false;
         const spd = getTargetSpeed();
         let launched = false;
         for (const b of balls) {
@@ -2921,7 +2928,7 @@
       }
 
       function fireLasers() {
-        if (paddle.laserCd > 0 || bossWarningTimer > 0) return;
+        if (paddle.laserCd > 0 || bossWarningTimer > 0 || bossCinemaTimer > 0) return;
         const rateMult = 1 - save.upgrades.laser * 0.11;
         paddle.laserCd = Math.max(0.09, 0.22 * rateMult);
         lasers.push(
@@ -3130,6 +3137,59 @@
         if (AudioEngine.isMusicOn()) AudioEngine.setTempo(getDesiredTempo());
       }
 
+      function spawnDuelBoss(senderName, invasionNum = 1) {
+        if (gameState !== STATE.PLAYING) return;
+        const wIdx = getActiveWorldIdx();
+        const names = ['NÚCLEO INVASOR', 'TITÁN DE MAGMA', 'CRIO-DESTRUCTOR', 'ESPECTRO CUÁNTICO'];
+        const bName = names[wIdx] || 'JEFE INVASOR';
+
+        // Si ya hay un jefe invasor vivo, lo refuerza en vez de pisarlo
+        if (boss && boss.isDuelInvader) {
+          boss.hp = Math.min(boss.maxHp + 6, boss.hp + 6);
+          boss.maxHp = Math.max(boss.maxHp, boss.hp);
+          triggerShake(9, 0.24);
+          triggerFlash('#ff2a85', 0.25);
+          spawnShockwave(boss.x, boss.y, '#ffe600', 110);
+          addFloatingText(boss.x, boss.y - boss.r - 12, '⚡ JEFE REFORZADO +6 HP', '#ffe600');
+          AudioEngine.warningSiren();
+          return;
+        }
+
+        const hp = 10 + Math.min(8, Math.max(0, invasionNum - 1) * 2);
+        const isFinal = invasionNum % 2 === 0;
+        const targetY = PLAY_TOP + (isFinal ? 120 : 108);
+
+        if (!isFinal) {
+          boss = {
+            kind: 'mini', isDuelInvader: true, senderName: senderName || 'RIVAL',
+            name: bName, world: wIdx,
+            x: W / 2, y: PLAY_TOP - 54, targetY, r: 34, vx: 112 + wIdx * 10,
+            hp, maxHp: hp,
+            shieldX: W / 2, shieldW: 78, shieldDir: 1,
+            shootCd: 2.1, warnTimer: 0, spawnCd: 9.5,
+            shotCycle: 0, tpCd: 5.5, tpWarn: 0
+          };
+        } else {
+          boss = {
+            kind: 'final', isDuelInvader: true, senderName: senderName || 'RIVAL',
+            name: bName, world: wIdx,
+            x: W / 2, y: PLAY_TOP - 58, targetY, r: 38, vx: 118 + wIdx * 12,
+            hp, maxHp: hp, angle: 0, shootCd: 1.9, warnTimer: 0,
+            spawnCd: 9.5, shotCycle: 0, tpCd: 5.2, tpWarn: 0,
+            shields: [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]
+          };
+        }
+
+        bossCinemaTimer = 2.4;
+        bossCinemaMax = 2.4;
+        bossCinemaSender = String(senderName || 'RIVAL').toUpperCase();
+        bossCinemaTitle = bName;
+        bossCinemaSmashed = false;
+        AudioEngine.warningSiren();
+        vibrate([80, 40, 80, 40, 140]);
+        if (AudioEngine.isMusicOn()) AudioEngine.setTempo(getDesiredTempo());
+      }
+
       function hitBoss(dmg) {
         if (!boss) return;
         boss.hp -= dmg;
@@ -3142,13 +3202,14 @@
         spawnShockwave(boss.x, boss.y, '#ff2a85', 85);
 
         if (boss.hp <= 0) {
-          const isFinalGameBoss = levelIndex === LEVELS.length - 1;
+          const wasDuelInvader = !!boss.isDuelInvader;
+          const isFinalGameBoss = !wasDuelInvader && levelIndex === LEVELS.length - 1;
           spawnParticles(boss.x, boss.y, '#ffe600', 46, true);
           spawnShockwave(boss.x, boss.y, '#ffe600', 190);
           triggerFlash('#ff2a85', 0.38);
           vibrate([50, 30, 80, 30, 100]);
-          addScore(boss.kind === 'final' ? 3500 : 1800, boss.x, boss.y, '#ffe600');
-          for (let i = 0; i < (boss.kind === 'final' ? 12 : 7); i++) {
+          addScore(wasDuelInvader ? 2000 : (boss.kind === 'final' ? 3500 : 1800), boss.x, boss.y, '#ffe600');
+          for (let i = 0; i < (wasDuelInvader ? 5 : (boss.kind === 'final' ? 12 : 7)); i++) {
             crystalDrops.push({
               x: boss.x + (Math.random() - 0.5) * 80,
               y: boss.y + (Math.random() - 0.5) * 40,
@@ -3159,13 +3220,22 @@
           }
 
           unlockAchievement('bossKiller');
-          if (levelIndex >= 7) unlockSkin('plasma');
-          if (levelIndex >= 15) unlockSkin('glacier');
-          if (isFinalGameBoss) unlockSkin('gold');
+          if (!wasDuelInvader) {
+            if (levelIndex >= 7) unlockSkin('plasma');
+            if (levelIndex >= 15) unlockSkin('glacier');
+            if (isFinalGameBoss) unlockSkin('gold');
+          }
 
           boss = null;
           bossShots = [];
-          triggerDramaticFinish(isFinalGameBoss ? 'victory' : 'nextLevel');
+          if (wasDuelInvader) {
+            AudioEngine.win();
+            showBanner('¡JEFE DERROTADO!', 'CONTRAATAQUE +1 FILA AL RIVAL');
+            window.ArkanoidOnline?.sendAttack(1);
+            if (AudioEngine.isMusicOn()) AudioEngine.setTempo(getDesiredTempo());
+          } else {
+            triggerDramaticFinish(isFinalGameBoss ? 'victory' : 'nextLevel');
+          }
         }
       }
 
@@ -3483,7 +3553,7 @@
           }
         }
 
-        if (boss && bossWarningTimer <= 0) {
+        if (boss && bossWarningTimer <= 0 && bossCinemaTimer <= 0) {
           if (boss.kind === 'mini') {
             const sy = boss.y + boss.r + 22;
             const sh = 10;
@@ -3581,6 +3651,37 @@
           return;
         }
 
+        if (bossCinemaTimer > 0) {
+          bossCinemaTimer = Math.max(0, bossCinemaTimer - rawDt);
+          const p = 1 - bossCinemaTimer / bossCinemaMax;
+          if (boss && boss.targetY) {
+            const descP = clamp((p - 0.12) / 0.58, 0, 1);
+            const easeOut = 1 - Math.pow(1 - descP, 3);
+            boss.y = (PLAY_TOP - 58) + (boss.targetY - (PLAY_TOP - 58)) * easeOut;
+            if (descP >= 0.98 && !bossCinemaSmashed) {
+              bossCinemaSmashed = true;
+              triggerShake(13, 0.3);
+              triggerFlash('#ff2a85', 0.32);
+              spawnShockwave(boss.x, boss.y, '#ffe600', 150);
+              spawnParticles(boss.x, boss.y, WORLDS[boss.world].accent, 26, true);
+              AudioEngine.explode();
+              vibrate([50, 30, 90]);
+            }
+          }
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const pt = particles[i];
+            pt.vy += 320 * rawDt; pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt;
+            pt.rot += pt.vrot * rawDt; pt.life -= rawDt;
+            if (pt.life <= 0) particles.splice(i, 1);
+          }
+          for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.life -= rawDt; sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+            if (sw.life <= 0) shockwaves.splice(i, 1);
+          }
+          return;
+        }
+
         const keySpd = paddleFreezeTimer > 0 ? 240 : 520;
         if (keys.left) paddle.x = clamp(paddle.x - keySpd * dt, 8, W - paddle.w - 8);
         if (keys.right) paddle.x = clamp(paddle.x + keySpd * dt, 8, W - paddle.w - 8);
@@ -3651,7 +3752,7 @@
         }
 
         if (gameMode === MODE.ENDLESS && !balls.some(b => b.stuck)) {
-          waveTimer -= dt;
+          waveTimer -= (boss && boss.isDuelInvader) ? dt * 0.45 : dt;
           if (waveTimer <= 2.2 && !waveWarned) {
             waveWarned = true;
             addFloatingText(W / 2, PLAY_TOP + 24, '⚠ ¡BAJAN LOS BLOQUES!', '#ffe600');
@@ -4521,7 +4622,7 @@
         }
 
         // LÍNEA GUÍA DE APUNTADO
-        if (gameState === STATE.PLAYING && bossWarningTimer <= 0) {
+        if (gameState === STATE.PLAYING && bossWarningTimer <= 0 && bossCinemaTimer <= 0) {
           const stuckBall = balls.find(b => b.stuck);
           if (stuckBall) {
             ctx.save();
@@ -4661,6 +4762,65 @@
           ctx.fillStyle = '#93c5fd';
           ctx.font = '700 11px sans-serif';
           ctx.fillText(bossWarningWorld, W / 2, bandY - 28);
+          ctx.restore();
+        }
+
+        // ENTRADA DE PELÍCULA (LETTERBOX CINE) PARA JEFE INVASOR 1 VS 1
+        if (bossCinemaTimer > 0) {
+          const p = 1 - bossCinemaTimer / bossCinemaMax;
+          const barEase = p < 0.15 ? (p / 0.15) : (p > 0.85 ? (1 - p) / 0.15 : 1);
+          const barH = Math.round(108 * clamp(barEase, 0, 1));
+          const flash = Math.sin(timeAcc * 20) > 0;
+
+          ctx.save();
+          // Oscurecimiento cinematográfico + foco sobre el jefe
+          ctx.fillStyle = `rgba(3, 5, 16, ${0.58 * clamp(barEase, 0, 1)})`;
+          ctx.fillRect(0, 0, W, H);
+
+          if (boss) {
+            const spot = ctx.createRadialGradient(boss.x, boss.y, 12, boss.x, boss.y, 175);
+            spot.addColorStop(0, 'rgba(255, 42, 133, 0.34)');
+            spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = spot;
+            ctx.fillRect(0, 0, W, H);
+          }
+
+          // Barras negras de cine (Letterbox arriba y abajo)
+          ctx.fillStyle = '#020308';
+          ctx.fillRect(0, 0, W, barH);
+          ctx.fillRect(0, H - barH, W, barH);
+          ctx.strokeStyle = '#ff2a85';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, barH); ctx.lineTo(W, barH);
+          ctx.moveTo(0, H - barH); ctx.lineTo(W, H - barH);
+          ctx.stroke();
+
+          // Títulos de película cruzando el centro
+          const midY = H * 0.5;
+          const textAlpha = clamp(barEase, 0, 1);
+          ctx.globalAlpha = textAlpha;
+          ctx.fillStyle = 'rgba(10, 4, 22, 0.88)';
+          ctx.fillRect(0, midY - 64, W, 128);
+          ctx.fillStyle = flash ? '#ffe600' : '#ff2a85';
+          ctx.fillRect(0, midY - 64, W, 4);
+          ctx.fillRect(0, midY + 60, W, 4);
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffe600';
+          ctx.font = '900 13px "Trebuchet MS", sans-serif';
+          ctx.fillText(`🎬  INVASIÓN DE ${bossCinemaSender}  🎬`, W / 2, midY - 30);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowBlur = glow(20);
+          ctx.shadowColor = '#ff2a85';
+          ctx.font = '900 30px "Trebuchet MS", sans-serif';
+          ctx.fillText(bossCinemaTitle, W / 2, midY + 10);
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#00f3ff';
+          ctx.font = '800 12px sans-serif';
+          ctx.fillText('¡DESTRUILO PARA CONTRAATACAR AL RIVAL!', W / 2, midY + 42);
           ctx.restore();
         }
 
@@ -5445,11 +5605,12 @@
         startDuel: () => startGame(MODE.ENDLESS),
         receiveAttack: (rows) => { for (let i = 0; i < rows; i++) advanceEndlessWave(); },
         finishDuelUI: (won, sub) => finishRun(won, sub),
+        receiveBossInvasion: (sender, num) => spawnDuelBoss(sender, num),
         getTodayKey
       };
     })();
   </script>
-  <script src="online.js?v=4.3"></script>
+  <script src="online.js?v=4.4"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

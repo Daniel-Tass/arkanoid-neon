@@ -1,5 +1,5 @@
 /* =========================================================
-   ARKANOID NEÓN — MÓDULO ONLINE V4.3 (FIREBASE REALTIME DB)
+   ARKANOID NEÓN — MÓDULO ONLINE V4.4 (FIREBASE REALTIME DB)
    - Registro único de Nick al inicio (y cambio rápido desde el menú)
    - Guardado automático en Ranking Global al perder (sin 3 iniciales)
    - 5 Rankings Globales (Campaña, Pesadilla, Infinito, Diario, 1v1) con filtro
@@ -14,6 +14,7 @@
   const NAME_KEY = 'arkanoid_neon_online_name';
   const PID_KEY = 'arkanoid_neon_online_pid';
   const ROOM_TTL_MS = 180000; // 3 minutos máximo para salas en espera
+  const BOSS_SCORE_STEP = 15000; // Cada 15.000 pts en 1 vs 1 enviás un Jefe invasor al rival
 
   let savedRawName = (localStorage.getItem(NAME_KEY) || '').trim();
   let playerName = savedRawName ? savedRawName.toUpperCase().slice(0, 10) : '';
@@ -41,6 +42,8 @@
     pollTimer: null,
     attacksSent: 0,
     lastRivalAttacks: 0,
+    bossesSent: 0,
+    lastRivalBosses: 0,
     rivalName: 'RIVAL'
   };
 
@@ -359,6 +362,7 @@
     hudBar.className = 'on-duel-hud';
     hudBar.innerHTML = `
       <span id="onRivalLabel" style="color:#ff8bc2">⚔️ RIVAL: 0</span>
+      <span id="onBossProg" style="color:#00f3ff">👾 0/15k</span>
       <span id="onPoolLabel" style="color:#ffe600">💎 0</span>
       <span id="onRivalLives" style="color:#2cff7b">❤️❤️❤️</span>
     `;
@@ -459,7 +463,7 @@
           <button id="onLeaveRoomBtn" class="arcade-btn secondary sm" type="button">Salir de la Sala</button>
         </div>
 
-        <p id="onDuelStatus" class="on-status">Combo x6 o Fiebre Neón envía filas extra y sabotajes al rival.</p>
+        <p id="onDuelStatus" class="on-status">Combo x6/Fiebre envía sabotajes • ¡Cada 15.000 pts mandás un JEFE de película al rival!</p>
       </div>
     `;
     stage.appendChild(duelSec);
@@ -688,7 +692,7 @@
         isPublic: duel.isPublic,
         status: 'waiting',
         createdAt: Date.now(),
-        p1: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
+        p1: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, bossesSent: 0, lastPing: Date.now() }
       };
       await fbPut(`rooms/${code}`, roomData);
       enterRoomUI(code, 'p1', duel.bet);
@@ -717,7 +721,7 @@
         return;
       }
       await fbPatch(`rooms/${code}`, {
-        p2: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, lastPing: Date.now() }
+        p2: { id: playerId, name: getActiveName(), ready: false, score: 0, lives: 3, alive: true, attacksSent: 0, bossesSent: 0, lastPing: Date.now() }
       });
       enterRoomUI(code, 'p2', bet);
     } catch {
@@ -736,6 +740,8 @@
     duel.skipNextEndlessSubmit = false;
     duel.attacksSent = 0;
     duel.lastRivalAttacks = 0;
+    duel.bossesSent = 0;
+    duel.lastRivalBosses = 0;
 
     document.getElementById('onSetupBox').style.display = 'none';
     document.getElementById('onRoomBox').style.display = 'flex';
@@ -822,11 +828,24 @@
       if (duel.active && !duel.resolved) {
         const g = safeGame();
         const stats = g?.getLiveStats() || { score: 0, lives: 0 };
+        const earnedBosses = Math.floor((stats.score || 0) / BOSS_SCORE_STEP);
+        if (earnedBosses > duel.bossesSent) {
+          duel.bossesSent = earnedBosses;
+          g?.notify('👾 ¡JEFE ENVIADO!', `¡Invasión de cine a ${duel.rivalName}!`, '🎬');
+        }
+
+        const nextTarget = (duel.bossesSent + 1) * BOSS_SCORE_STEP;
+        const bossProgEl = document.getElementById('onBossProg');
+        if (bossProgEl) {
+          bossProgEl.textContent = `👾 ${((stats.score || 0) / 1000).toFixed(1)}k/${Math.round(nextTarget / 1000)}k`;
+        }
+
         await fbPatch(`rooms/${duel.code}/${meKey}`, {
           score: stats.score,
           lives: stats.lives,
           alive: stats.lives > 0,
           attacksSent: duel.attacksSent,
+          bossesSent: duel.bossesSent,
           lastPing: Date.now()
         });
 
@@ -843,6 +862,13 @@
             hud.classList.remove('hit'); void hud.offsetWidth; hud.classList.add('hit');
             triggerSabotageVisual(duel.lastRivalAttacks);
             g?.receiveAttack(diff);
+          }
+
+          if ((riv.bossesSent || 0) > duel.lastRivalBosses) {
+            duel.lastRivalBosses = riv.bossesSent;
+            const hud = document.getElementById('onDuelHud');
+            hud.classList.remove('hit'); void hud.offsetWidth; hud.classList.add('hit');
+            g?.receiveBossInvasion(duel.rivalName, duel.lastRivalBosses);
           }
 
           const disconnected = riv.lastPing && (Date.now() - riv.lastPing > 10000);

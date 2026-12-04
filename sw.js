@@ -1,8 +1,8 @@
-const CACHE_NAME = 'arkanoid-neon-v4-pwa-3';
+const CACHE_NAME = 'arkanoid-neon-v4-pwa-4';
 const ASSETS = [
   './',
   './index.html',
-  './online.js?v=4.3',
+  './online.js?v=4.4',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'

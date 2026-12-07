@@ -1450,6 +1450,117 @@
       gap: 6px;
       text-align: left;
     }
+
+    /* =========================================================
+       INTRO CINEMATOGRÁFICA DE LA CAMPAÑA (V5.0 PASO 2)
+       ========================================================= */
+    #introOverlay {
+      z-index: 45;
+      background: #02030a;
+    }
+    #introCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .intro-top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(14px, env(safe-area-inset-top)) 14px 10px;
+      pointer-events: auto;
+    }
+    .intro-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .intro-dot {
+      width: 24px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      transition: background 0.25s ease, box-shadow 0.25s ease, width 0.25s ease;
+    }
+    .intro-dot.done {
+      background: rgba(0, 243, 255, 0.65);
+    }
+    .intro-dot.active {
+      width: 34px;
+      background: var(--neon-yellow);
+      box-shadow: 0 0 10px rgba(255, 230, 0, 0.75);
+    }
+    .intro-skip-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(10, 14, 34, 0.78);
+      color: #eef6ff;
+      font-family: var(--font-display);
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .intro-skip-btn:active { transform: scale(0.94); }
+
+    .intro-bottom-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px max(16px, env(safe-area-inset-bottom));
+      pointer-events: auto;
+    }
+    .intro-audio-btn {
+      width: 38px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      background: rgba(10, 16, 38, 0.85);
+      color: #eef6ff;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .intro-next-btn {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1.5px solid var(--neon-cyan);
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.24), rgba(37, 99, 235, 0.28));
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.28);
+    }
+    .intro-next-btn.final {
+      background: linear-gradient(135deg, var(--neon-cyan), #2563eb);
+      color: #030712;
+      border-color: #a5fbff;
+      box-shadow: 0 0 22px rgba(0, 243, 255, 0.52);
+    }
+    .intro-next-btn:active { transform: scale(0.96); }
   </style>
 </head>
 <body>
@@ -1645,6 +1756,13 @@
           <span class="di-meta">
             <span>Respaldar Progreso</span>
             <small>Exportar o importar código ARKSAVE</small>
+          </span>
+        </button>
+        <button id="openIntroBtn" class="drawer-item" type="button" style="border-color:rgba(255,230,0,0.4)">
+          <span class="di-ico">🎬</span>
+          <span class="di-meta">
+            <span>Ver Historia</span>
+            <small>Intro cinematográfica de los 4 Mundos</small>
           </span>
         </button>
       </div>
@@ -2016,6 +2134,26 @@
         </button>
       </div>
     </section>
+
+    <!-- =========================================================
+         PANTALLA 13: INTRO CINEMATOGRÁFICA (HISTORIA CAMPAÑA)
+         ========================================================= -->
+    <section id="introOverlay" class="fs-screen hidden" aria-label="Historia de la Campaña">
+      <canvas id="introCanvas"></canvas>
+      <div class="intro-top-bar">
+        <div id="introDots" class="intro-dots">
+          <span class="intro-dot active"></span>
+          <span class="intro-dot"></span>
+          <span class="intro-dot"></span>
+          <span class="intro-dot"></span>
+        </div>
+        <button id="introSkipBtn" class="intro-skip-btn" type="button">SALTAR ⏭</button>
+      </div>
+      <div class="intro-bottom-bar">
+        <button id="introAudioBtn" class="intro-audio-btn" type="button" aria-label="Sonido intro">🔊</button>
+        <button id="introNextBtn" class="intro-next-btn" type="button">SIGUIENTE ▶</button>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -2049,7 +2187,8 @@
         EDITOR: 'EDITOR',
         BACKUP: 'BACKUP',
         PROFILE: 'PROFILE',
-        SETTINGS: 'SETTINGS'
+        SETTINGS: 'SETTINGS',
+        INTRO: 'INTRO'
       };
 
       const MODE = {
@@ -2320,6 +2459,7 @@
           vibration: true,
           lowPower: false,
           dailyCompletedDate: '',
+          introSeen: false,
           missions: [
             { ...MISSION_POOL[0], progress: 0 },
             { ...MISSION_POOL[2], progress: 0 },
@@ -2675,6 +2815,8 @@
       const menuBgCtx = menuBgCanvas.getContext('2d');
       const skinPreviewCanvas = document.getElementById('skinPreviewCanvas');
       const skinPreviewCtx = skinPreviewCanvas.getContext('2d');
+      const introCanvas = document.getElementById('introCanvas');
+      const introCtx = introCanvas.getContext('2d');
 
       const scoreVal = document.getElementById('scoreVal');
       const levelLbl = document.getElementById('levelLbl');
@@ -2703,7 +2845,8 @@
         [STATE.EDITOR]: document.getElementById('editorOverlay'),
         [STATE.BACKUP]: document.getElementById('backupOverlay'),
         [STATE.PROFILE]: document.getElementById('profileOverlay'),
-        [STATE.SETTINGS]: document.getElementById('settingsOverlay')
+        [STATE.SETTINGS]: document.getElementById('settingsOverlay'),
+        [STATE.INTRO]: document.getElementById('introOverlay')
       };
 
       const pauseBtn = document.getElementById('pauseBtn');
@@ -5657,6 +5800,12 @@
         menuBgCanvas.width = canvas.width;
         menuBgCanvas.height = canvas.height;
         menuBgCtx.setTransform(menuBgCanvas.width / W, 0, 0, menuBgCanvas.height / H, 0, 0);
+
+        if (introCanvas) {
+          introCanvas.width = canvas.width;
+          introCanvas.height = canvas.height;
+          introCtx.setTransform(introCanvas.width / W, 0, 0, introCanvas.height / H, 0, 0);
+        }
       }
 
       function movePaddleToClientX(clientX) {
@@ -6021,6 +6170,8 @@
         render();
         if (gameState === STATE.START) {
           drawWorldAnimatedBackground(menuBgCtx, getActiveWorldIdx());
+        } else if (gameState === STATE.INTRO) {
+          renderIntro(dt);
         }
         renderSkinPreview(dt);
         requestAnimationFrame(loop);
@@ -6121,13 +6272,338 @@
         document.getElementById('openBackupBtn')?.click();
       });
 
+      // =========================================================
+      // 16C. INTRO CINEMATOGRÁFICA ANIMADA (HISTORIA DE LOS 4 MUNDOS)
+      // =========================================================
+      const INTRO_SCENES = [
+        {
+          world: 0,
+          tag: 'AÑO 2099 • SECTOR 01',
+          title: 'CIUDAD NEÓN',
+          bossName: 'NÚCLEO OMEGA',
+          accent: '#00f3ff',
+          sec: '#ff2a85',
+          duration: 5.8,
+          text: 'El Núcleo Omega corrompió la red de los 4 Sectores. Solo tu Pulso Neón puede romper su bloqueo.'
+        },
+        {
+          world: 1,
+          tag: 'SECTOR 02 • ALERTA TÉRMICA',
+          title: 'FORJA SOLAR',
+          bossName: 'SOLARIS PRIME',
+          accent: '#ff7b00',
+          sec: '#ffe600',
+          duration: 5.8,
+          text: 'En los hornos estelares, Solaris Prime levanta muros de magma que se regeneran si dudás un segundo.'
+        },
+        {
+          world: 2,
+          tag: 'SECTOR 03 • CERO ABSOLUTO',
+          title: 'GLACIAR CIBER',
+          bossName: 'ZERO ABSOLUTO',
+          accent: '#38bdf8',
+          sec: '#e0f2fe',
+          duration: 5.8,
+          text: 'Bajo la aurora polar, Zero Absoluto congela la paleta con rayos criogénicos y prismas refractores.'
+        },
+        {
+          world: 3,
+          tag: 'SECTOR 04 • MISIÓN FINAL',
+          title: 'VACÍO CUÁNTICO',
+          bossName: 'ENTIDAD CUÁNTICA',
+          accent: '#a855f7',
+          sec: '#2cff7b',
+          duration: 6.2,
+          text: 'Más allá del horizonte, la Entidad Cuántica curva la gravedad. Tu misión: liberar los 4 Mundos.'
+        }
+      ];
+
+      let introSceneIdx = 0;
+      let introSceneTime = 0;
+
+      function syncIntroUI() {
+        const dots = document.querySelectorAll('#introDots .intro-dot');
+        dots.forEach((d, idx) => {
+          d.classList.toggle('done', idx < introSceneIdx);
+          d.classList.toggle('active', idx === introSceneIdx);
+        });
+        const nextBtn = document.getElementById('introNextBtn');
+        if (nextBtn) {
+          const isLast = introSceneIdx >= INTRO_SCENES.length - 1;
+          nextBtn.textContent = isLast ? '⚡ ¡A JUGAR!' : 'SIGUIENTE ▶';
+          nextBtn.classList.toggle('final', isLast);
+        }
+        const aBtn = document.getElementById('introAudioBtn');
+        if (aBtn) aBtn.textContent = AudioEngine.isSfxOn() ? '🔊' : '🔇';
+      }
+
+      function playIntroChime(idx) {
+        const freqs = [220, 261.63, 329.63, 440];
+        if (!AudioEngine.isSfxOn()) return;
+        AudioEngine.unlock();
+        if (idx === 3) AudioEngine.fever();
+        else AudioEngine.portal();
+      }
+
+      function startIntroStory() {
+        introSceneIdx = 0;
+        introSceneTime = 0;
+        syncIntroUI();
+        setOverlayState(STATE.INTRO);
+      }
+
+      function finishIntroStory() {
+        save.introSeen = true;
+        persistSave();
+        setOverlayState(STATE.START);
+      }
+
+      function advanceIntroScene() {
+        AudioEngine.unlock();
+        if (introSceneIdx < INTRO_SCENES.length - 1) {
+          introSceneIdx++;
+          introSceneTime = 0;
+          syncIntroUI();
+          playIntroChime(introSceneIdx);
+        } else {
+          AudioEngine.win();
+          finishIntroStory();
+        }
+      }
+
+      function drawWrappedText(c, text, x, y, maxW, lineH) {
+        const words = text.split(' ');
+        let line = '';
+        let curY = y;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + ' ' + words[i] : words[i];
+          if (c.measureText(test).width > maxW && line) {
+            c.fillText(line, x, curY);
+            line = words[i];
+            curY += lineH;
+          } else {
+            line = test;
+          }
+        }
+        if (line) c.fillText(line, x, curY);
+      }
+
+      function renderIntro(dt) {
+        const sc = INTRO_SCENES[introSceneIdx] || INTRO_SCENES[0];
+        introSceneTime += dt;
+        if (introSceneTime >= sc.duration) {
+          if (introSceneIdx < INTRO_SCENES.length - 1) {
+            introSceneIdx++;
+            introSceneTime = 0;
+            syncIntroUI();
+            playIntroChime(introSceneIdx);
+          } else {
+            finishIntroStory();
+            return;
+          }
+        }
+
+        const c = introCtx;
+        const curSc = INTRO_SCENES[introSceneIdx] || INTRO_SCENES[0];
+        const t = introSceneTime;
+        const fadeIn = clamp(t / 0.45, 0, 1);
+        const fadeOut = clamp((curSc.duration - t) / 0.4, 0, 1);
+        const alpha = Math.min(fadeIn, fadeOut);
+
+        drawWorldAnimatedBackground(c, curSc.world);
+
+        c.save();
+        // Vignette cinematográfica
+        const vig = c.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H * 0.45, 420);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(2,4,14,0.78)');
+        c.fillStyle = vig;
+        c.fillRect(0, 0, W, H);
+
+        // Escena animada central del Boss + Pulso Neón
+        const cx = W / 2;
+        const cy = H * 0.37 + Math.sin(t * 2.4) * 10;
+        c.globalAlpha = alpha;
+
+        if (curSc.world === 0) {
+          // Núcleo Omega + rayos corruptos + paleta defensora abajo
+          c.strokeStyle = 'rgba(255, 42, 133, 0.55)';
+          c.lineWidth = 2.5;
+          for (let k = 0; k < 5; k++) {
+            const ang = (k * Math.PI * 2) / 5 + t * 0.9;
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.lineTo(cx + Math.cos(ang) * 145, cy + Math.sin(ang) * 115);
+            c.stroke();
+          }
+          c.fillStyle = '#ff2a85';
+          c.shadowBlur = glow(28);
+          c.shadowColor = '#ff2a85';
+          c.beginPath(); c.arc(cx, cy, 48, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffe600';
+          c.beginPath(); c.arc(cx, cy, 19, 0, Math.PI * 2); c.fill();
+
+          for (let i = 0; i < 3; i++) {
+            const a = t * 2.2 + (i * Math.PI * 2) / 3;
+            c.fillStyle = '#00f3ff';
+            c.shadowColor = '#00f3ff';
+            c.beginPath(); c.arc(cx + Math.cos(a) * 82, cy + Math.sin(a) * 82, 11, 0, Math.PI * 2); c.fill();
+          }
+        } else if (curSc.world === 1) {
+          // Solaris Prime + anillo de magma
+          const spikes = 10;
+          c.fillStyle = '#ff2200';
+          c.shadowBlur = glow(28);
+          c.shadowColor = '#ff7b00';
+          c.beginPath();
+          for (let i = 0; i < spikes * 2; i++) {
+            const rad = i % 2 === 0 ? 58 : 38;
+            const a = (i * Math.PI) / spikes + t * 1.1;
+            const px = cx + Math.cos(a) * rad;
+            const py = cy + Math.sin(a) * rad;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.closePath(); c.fill();
+          c.fillStyle = '#ffe600';
+          c.beginPath(); c.arc(cx, cy, 20, 0, Math.PI * 2); c.fill();
+
+          // Bloques de magma flotando alrededor
+          for (let b = 0; b < 4; b++) {
+            const bx = 95 + b * 102;
+            const by = cy + 92 + Math.sin(t * 3 + b) * 7;
+            c.fillStyle = '#ff3b00';
+            c.shadowColor = '#ff7b00';
+            drawRoundRect(c, bx, by, 54, 20, 5);
+            c.fill();
+          }
+        } else if (curSc.world === 2) {
+          // Zero Absoluto hexagonal + rayo criogénico refractado
+          c.fillStyle = '#38bdf8';
+          c.shadowBlur = glow(26);
+          c.shadowColor = '#7dd3fc';
+          c.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI * 2) / 6 + t * 0.6;
+            const px = cx + Math.cos(a) * 52;
+            const py = cy + Math.sin(a) * 52;
+            if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.closePath(); c.fill();
+          c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke();
+
+          // Rayo criogénico
+          c.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(cx, cy + 52);
+          c.lineTo(cx - 85, cy + 125);
+          c.lineTo(cx + 95, cy + 165);
+          c.stroke();
+        } else {
+          // Entidad Cuántica + 2 agujeros negros + paleta y bola cargando
+          for (const bx of [cx - 135, cx + 135]) {
+            c.save();
+            c.translate(bx, cy + 35);
+            c.rotate(t * 3);
+            c.strokeStyle = '#2cff7b'; c.lineWidth = 2.5; c.setLineDash([8, 6]);
+            c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = '#03010a';
+            c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill();
+            c.restore();
+          }
+          c.fillStyle = '#7e22ce';
+          c.shadowBlur = glow(30);
+          c.shadowColor = '#a855f7';
+          c.beginPath(); c.arc(cx, cy, 48, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#2cff7b'; c.lineWidth = 3; c.setLineDash([12, 8]);
+          c.beginPath(); c.arc(cx, cy, 60, t * 2.5, t * 2.5 + Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = '#2cff7b';
+          c.beginPath(); c.arc(cx, cy, 18, 0, Math.PI * 2); c.fill();
+        }
+
+        // Silueta de la Paleta Neón + Bola subiendo como héroe en todas las escenas
+        const heroX = cx + Math.sin(t * 2.1) * 95;
+        const heroY = H * 0.57;
+        c.fillStyle = '#00f3ff';
+        c.shadowBlur = glow(16);
+        c.shadowColor = '#00f3ff';
+        drawRoundRect(c, heroX - 46, heroY, 92, 13, 6);
+        c.fill();
+        const ballProg = (t * 0.85) % 1;
+        const bxHero = heroX + Math.sin(ballProg * Math.PI) * 34;
+        const byHero = heroY - 12 - ballProg * 145;
+        c.fillStyle = '#ffe600';
+        c.shadowColor = '#ffe600';
+        c.beginPath(); c.arc(bxHero, byHero, 7.5, 0, Math.PI * 2); c.fill();
+
+        // Caja de subtítulos cinematográficos (con efecto máquina de escribir)
+        const boxY = H * 0.65;
+        c.shadowBlur = 0;
+        c.fillStyle = 'rgba(6, 10, 28, 0.88)';
+        drawRoundRect(c, 24, boxY, W - 48, 178, 16);
+        c.fill();
+        c.strokeStyle = curSc.accent;
+        c.lineWidth = 1.8;
+        c.stroke();
+
+        c.textAlign = 'center';
+        c.fillStyle = curSc.sec;
+        c.font = '900 12px "Trebuchet MS", sans-serif';
+        c.fillText(curSc.tag, W / 2, boxY + 30);
+
+        c.fillStyle = '#ffffff';
+        c.shadowBlur = glow(14);
+        c.shadowColor = curSc.accent;
+        c.font = '900 28px "Trebuchet MS", sans-serif';
+        c.fillText(curSc.title, W / 2, boxY + 64);
+
+        c.shadowBlur = 0;
+        const chars = Math.floor(t * 42);
+        const shown = curSc.text.slice(0, chars);
+        c.fillStyle = '#dbeafe';
+        c.font = '600 15px system-ui, sans-serif';
+        drawWrappedText(c, shown, W / 2, boxY + 102, W - 92, 23);
+
+        // Barras negras de cine (Letterbox arriba y abajo)
+        c.globalAlpha = 1;
+        c.fillStyle = '#020308';
+        c.fillRect(0, 0, W, 86);
+        c.fillRect(0, H - 96, W, 96);
+        c.strokeStyle = curSc.accent;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(0, 86); c.lineTo(W, 86);
+        c.moveTo(0, H - 96); c.lineTo(W, H - 96);
+        c.stroke();
+        c.restore();
+      }
+
+      document.getElementById('openIntroBtn')?.addEventListener('click', () => {
+        AudioEngine.unlock();
+        startIntroStory();
+      });
+      document.getElementById('introSkipBtn')?.addEventListener('click', () => {
+        AudioEngine.unlock();
+        finishIntroStory();
+      });
+      document.getElementById('introNextBtn')?.addEventListener('click', advanceIntroScene);
+      document.getElementById('introAudioBtn')?.addEventListener('click', () => {
+        AudioEngine.unlock();
+        AudioEngine.setSfx(!AudioEngine.isSfxOn());
+        syncQuickControls();
+        syncIntroUI();
+      });
+      introCanvas?.addEventListener('click', advanceIntroScene);
+
       window.onload = () => {
         resizeCanvas();
         renderMissions();
         syncQuickControls();
         updateDailyBtnLabel();
         updateHUD();
-        setOverlayState(STATE.START);
+        if (!save.introSeen) startIntroStory();
+        else setOverlayState(STATE.START);
         requestAnimationFrame(loop);
       };
 

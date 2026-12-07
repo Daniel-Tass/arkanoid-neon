@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Arkanoid Neón V4.4 — Edición Mundos</title>
+  <title>Arkanoid Neón V5.0 — Edición Mundos</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#060a1e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1164,6 +1164,292 @@
       filter: drop-shadow(0 0 18px rgba(255, 42, 133, 0.7));
       animation: feverPulse 0.6s infinite alternate;
     }
+
+    /* =========================================================
+       MENÚ HAMBURGUESA (☰), CAJÓN LATERAL, PERFIL Y AJUSTES V5.0
+       ========================================================= */
+    .hamburger-btn {
+      width: 36px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(0, 243, 255, 0.55);
+      background: rgba(0, 243, 255, 0.12);
+      color: var(--neon-cyan);
+      font-size: 1.12rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(0, 243, 255, 0.22);
+    }
+    .hamburger-btn:active { transform: scale(0.92); }
+
+    .fs-header.main-header {
+      gap: 6px;
+      padding: max(10px, env(safe-area-inset-top)) 10px 8px;
+    }
+    .fs-header.main-header .record-badge,
+    .fs-header.main-header .wallet-badge {
+      padding: 5px 8px;
+      font-size: 0.68rem;
+    }
+
+    .nav-drawer-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      background: rgba(2, 4, 14, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .nav-drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .nav-drawer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 36;
+      width: min(82%, 300px);
+      background: linear-gradient(180deg, rgba(8, 13, 36, 0.98) 0%, rgba(12, 8, 34, 0.99) 100%);
+      border-right: 1.5px solid rgba(0, 243, 255, 0.42);
+      box-shadow: 10px 0 36px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-104%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .nav-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 14px 12px;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.22);
+    }
+    .drawer-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .drawer-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink));
+      color: #040715;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.4);
+    }
+    .drawer-user-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      text-align: left;
+    }
+    .drawer-nick {
+      font-family: var(--font-display);
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-sub {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+    }
+
+    .drawer-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 42, 133, 0.45);
+      background: rgba(255, 42, 133, 0.14);
+      color: #ff8bc2;
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .drawer-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .drawer-item {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      background: rgba(14, 22, 54, 0.82);
+      color: #eef6ff;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .drawer-item .di-ico {
+      font-size: 1.15rem;
+      width: 24px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .drawer-item .di-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      flex: 1;
+      min-width: 0;
+    }
+    .drawer-item small {
+      font-family: var(--font-ui);
+      font-size: 0.62rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .drawer-item:active { transform: scale(0.97); border-color: var(--neon-cyan); }
+
+    .drawer-foot {
+      padding: 10px 14px 4px;
+      border-top: 1px solid rgba(0, 243, 255, 0.18);
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+
+    /* AJUSTES */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid rgba(0, 243, 255, 0.26);
+      text-align: left;
+    }
+    .setting-row .qc-btn {
+      min-width: 96px;
+      flex-direction: row;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 10px;
+      font-size: 0.66rem;
+      border-color: rgba(44, 255, 123, 0.65);
+      color: #2cff7b;
+      background: rgba(44, 255, 123, 0.12);
+    }
+    .setting-row .qc-btn.off {
+      border-color: rgba(255, 42, 133, 0.55);
+      color: #ff8bc2;
+      background: rgba(255, 42, 133, 0.1);
+      opacity: 0.9;
+    }
+
+    /* PERFIL DEL JUGADOR */
+    .profile-hero {
+      width: 100%;
+      padding: 15px 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.14), rgba(168, 85, 247, 0.16));
+      border: 1.5px solid rgba(0, 243, 255, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+    }
+    .profile-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink));
+      color: #040715;
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px rgba(0, 243, 255, 0.45);
+    }
+    .profile-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+    .stat-card {
+      padding: 11px 10px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      text-align: center;
+    }
+    .stat-card-lbl {
+      font-family: var(--font-display);
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .stat-card-val {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 900;
+      color: var(--neon-cyan);
+    }
+    .cloud-card {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(12, 19, 46, 0.9);
+      border: 1px dashed rgba(255, 230, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+    }
   </style>
 </head>
 <body>
@@ -1236,7 +1522,8 @@
     <section id="startOverlay" class="fs-screen menu-live">
       <canvas id="menuBgCanvas"></canvas>
 
-      <div class="fs-header">
+      <div class="fs-header main-header">
+        <button id="openDrawerBtn" class="hamburger-btn" type="button" aria-label="Menú">☰</button>
         <div id="menuRecord" class="record-badge">🏆 0</div>
         <div id="menuWallet" class="wallet-badge">💎 0</div>
       </div>
@@ -1244,7 +1531,7 @@
       <div class="fs-body">
         <div class="menu-hero">
           <h1 class="game-title">ARKANOID NEÓN</h1>
-          <span class="version-tag">V4.4 • Edición Mundos</span>
+          <span class="version-tag">V5.0 • Edición Mundos</span>
         </div>
 
         <span class="section-label">Dificultad</span>
@@ -1279,51 +1566,9 @@
           </button>
         </div>
 
-        <div class="menu-grid-2">
-          <button id="openShopBtn" class="arcade-btn tile" type="button">
-            <span class="tile-icon">🔧</span>
-            <span>Taller Neón</span>
-          </button>
-          <button id="openSkinsBtn" class="arcade-btn tile" type="button">
-            <span class="tile-icon">🎨</span>
-            <span>Skins y Logros</span>
-          </button>
-          <button id="openRankBtn" class="arcade-btn tile secondary" type="button">
-            <span class="tile-icon">🏅</span>
-            <span>Ranking Top 5</span>
-          </button>
-          <button id="openEditorBtn" class="arcade-btn tile secondary" type="button">
-            <span class="tile-icon">🧱</span>
-            <span>Editor Niveles</span>
-          </button>
-        </div>
-
-        <!-- CONTROLES RÁPIDOS -->
-        <div class="quick-controls">
-          <button id="qcMusicBtn" class="qc-btn" type="button">
-            <span class="qc-ico">🎵</span>
-            <span>Música</span>
-          </button>
-          <button id="qcSfxBtn" class="qc-btn" type="button">
-            <span class="qc-ico">🔊</span>
-            <span>SFX</span>
-          </button>
-          <button id="qcVibBtn" class="qc-btn" type="button">
-            <span class="qc-ico">📳</span>
-            <span>Vibrar</span>
-          </button>
-          <button id="qcSensBtn" class="qc-btn" type="button">
-            <span class="qc-ico">👆</span>
-            <span id="qcSensTxt">Sens 1.0x</span>
-          </button>
-          <button id="qcEcoBtn" class="qc-btn off" type="button">
-            <span class="qc-ico">🔋</span>
-            <span>Ahorro</span>
-          </button>
-        </div>
-
-        <button id="openBackupBtn" class="arcade-btn sm secondary" type="button">
-          <span>💾 Respaldar / Transferir Progreso</span>
+        <button id="openRankBtn" class="arcade-btn secondary" type="button">
+          <span class="tile-icon">🏅</span>
+          <span>Ranking Top 5</span>
         </button>
 
         <!-- MISIONES CORTAS -->
@@ -1338,10 +1583,74 @@
 
       <div class="fs-footer">
         <p class="touch-tip">
-          <strong>100% Una mano:</strong> deslizá en la zona inferior para apuntar, <strong>soltá para lanzar</strong> y mantené apoyado para auto-láser.
+          <strong>☰ Menú:</strong> Perfil, Taller Neón, Skins, Editor y Ajustes. <strong>100% Una mano</strong> para jugar.
         </p>
       </div>
     </section>
+
+    <!-- =========================================================
+         CAJÓN LATERAL (MENÚ HAMBURGUESA ☰)
+         ========================================================= -->
+    <div id="navDrawerBackdrop" class="nav-drawer-backdrop"></div>
+    <aside id="navDrawer" class="nav-drawer" aria-label="Menú lateral">
+      <div class="drawer-head">
+        <div class="drawer-user">
+          <div id="drawerAvatar" class="drawer-avatar">N</div>
+          <div class="drawer-user-info">
+            <span id="drawerNick" class="drawer-nick">JUGADOR</span>
+            <span id="drawerSub" class="drawer-sub">Invitado • Guardado local</span>
+          </div>
+        </div>
+        <button id="closeDrawerBtn" class="drawer-close" type="button" aria-label="Cerrar menú">✕</button>
+      </div>
+
+      <div class="drawer-list">
+        <button id="openProfileBtn" class="drawer-item" type="button">
+          <span class="di-ico">👤</span>
+          <span class="di-meta">
+            <span>Perfil del Jugador</span>
+            <small>Estadísticas, estrellas y cuenta</small>
+          </span>
+        </button>
+        <button id="openShopBtn" class="drawer-item" type="button">
+          <span class="di-ico">🔧</span>
+          <span class="di-meta">
+            <span>Taller Neón</span>
+            <small>Mejoras permanentes con 💎</small>
+          </span>
+        </button>
+        <button id="openSkinsBtn" class="drawer-item" type="button">
+          <span class="di-ico">🎨</span>
+          <span class="di-meta">
+            <span>Skins y Logros</span>
+            <small>Personalizá paleta, bola y medallas</small>
+          </span>
+        </button>
+        <button id="openEditorBtn" class="drawer-item" type="button">
+          <span class="di-ico">🧱</span>
+          <span class="di-meta">
+            <span>Editor de Niveles</span>
+            <small>Creá y compartí mapas ARK4</small>
+          </span>
+        </button>
+        <button id="openSettingsBtn" class="drawer-item" type="button">
+          <span class="di-ico">⚙️</span>
+          <span class="di-meta">
+            <span>Ajustes</span>
+            <small>Música, SFX, vibración y ahorro</small>
+          </span>
+        </button>
+        <button id="openBackupBtn" class="drawer-item" type="button">
+          <span class="di-ico">💾</span>
+          <span class="di-meta">
+            <span>Respaldar Progreso</span>
+            <small>Exportar o importar código ARKSAVE</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="drawer-foot">ARKANOID NEÓN V5.0</div>
+    </aside>
 
     <!-- =========================================================
          PANTALLA 2: SELECTOR DE MUNDOS Y 32 NIVELES (FULL-SCREEN)
@@ -1589,6 +1898,124 @@
         <p id="backupStatus" class="ed-status">Tip: pegá el código en tu chat de WhatsApp personal para tenerlo siempre a mano.</p>
       </div>
     </section>
+
+    <!-- =========================================================
+         PANTALLA 11: PERFIL DEL JUGADOR (FULL-SCREEN)
+         ========================================================= -->
+    <section id="profileOverlay" class="fs-screen hidden">
+      <div class="fs-header">
+        <button id="profileBackBtn" class="fs-back-btn" type="button">◀ VOLVER</button>
+        <h2 class="fs-header-title">PERFIL DEL JUGADOR</h2>
+        <span class="version-tag">V5.0</span>
+      </div>
+      <div class="fs-body">
+        <div class="profile-hero">
+          <div id="profAvatar" class="profile-avatar">N</div>
+          <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">
+            <span id="profNick" style="font-family:var(--font-display);font-size:1.05rem;font-weight:900;color:#fff">NEO</span>
+            <span id="profAccountState" style="font-size:0.7rem;color:#7dd3fc">Modo Invitado • Progreso guardado en este dispositivo</span>
+            <button id="profChangeNickBtn" class="arcade-btn sm" style="width:auto;align-self:flex-start;padding:6px 10px;margin-top:2px" type="button">✎ Cambiar Nick</button>
+          </div>
+        </div>
+
+        <div class="profile-stats-grid">
+          <div class="stat-card">
+            <span class="stat-card-lbl">Récord Máximo</span>
+            <span id="profRecord" class="stat-card-val" style="color:var(--neon-yellow)">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-lbl">Cristales Actuales</span>
+            <span id="profCrystals" class="stat-card-val" style="color:#7dd3fc">💎 0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-lbl">Estrellas Campaña</span>
+            <span id="profStars" class="stat-card-val" style="color:var(--neon-yellow)">★ 0/96</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-lbl">Nivel Desbloqueado</span>
+            <span id="profLevel" class="stat-card-val">1/32</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-lbl">Logros</span>
+            <span id="profAch" class="stat-card-val" style="color:var(--neon-green)">0/6</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-lbl">Fiebres Neón</span>
+            <span id="profFevers" class="stat-card-val" style="color:var(--neon-pink)">0</span>
+          </div>
+        </div>
+
+        <div class="item-row">
+          <div class="item-info">
+            <div class="item-title">🎨 Skin Equipada: <span id="profSkinName" style="color:#00f3ff">Neón Clásico</span></div>
+            <div class="item-sub" id="profCrystalsTotal">Cristales recolectados históricos: 0 💎</div>
+          </div>
+          <button id="profGoSkinsBtn" class="arcade-btn sm" style="width:auto;padding:7px 10px" type="button">Cambiar</button>
+        </div>
+
+        <div class="cloud-card">
+          <span class="missions-head" style="color:var(--neon-yellow)">☁️ Cuenta en la Nube (Google / Mail)</span>
+          <p class="item-sub">Próximamente en el Paso 3 vas a poder vincular tu cuenta de Google o correo para sincronizar todo automáticamente entre PC y celular.</p>
+          <button id="profGoBackupBtn" class="arcade-btn sm secondary" type="button">💾 Usar Respaldo por Código Ahora</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PANTALLA 12: AJUSTES (FULL-SCREEN)
+         ========================================================= -->
+    <section id="settingsOverlay" class="fs-screen hidden">
+      <div class="fs-header">
+        <button id="settingsBackBtn" class="fs-back-btn" type="button">◀ VOLVER</button>
+        <h2 class="fs-header-title">AJUSTES</h2>
+        <span class="version-tag">CONFIG</span>
+      </div>
+      <div class="fs-body">
+        <div class="setting-row">
+          <div class="item-info">
+            <div class="item-title">🎵 Música Synthwave</div>
+            <div class="item-sub">Temas propios por mundo y combate de jefes</div>
+          </div>
+          <button id="qcMusicBtn" class="qc-btn" type="button"><span id="qcMusicTxt">ACTIVADA</span></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="item-info">
+            <div class="item-title">🔊 Efectos de Sonido (SFX)</div>
+            <div class="item-sub">Rebotes, explosiones, portales y alertas</div>
+          </div>
+          <button id="qcSfxBtn" class="qc-btn" type="button"><span id="qcSfxTxt">ACTIVADOS</span></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="item-info">
+            <div class="item-title">📳 Vibración Háptica</div>
+            <div class="item-sub">Respuesta táctil en celular al golpear y explotar</div>
+          </div>
+          <button id="qcVibBtn" class="qc-btn" type="button"><span id="qcVibTxt">ACTIVADA</span></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="item-info">
+            <div class="item-title">👆 Sensibilidad Táctil</div>
+            <div class="item-sub">Velocidad de desplazamiento de la paleta</div>
+          </div>
+          <button id="qcSensBtn" class="qc-btn" type="button"><span id="qcSensTxt">Sens 1.0x</span></button>
+        </div>
+
+        <div class="setting-row">
+          <div class="item-info">
+            <div class="item-title">🔋 Modo Ahorro (FPS)</div>
+            <div class="item-sub">Reduce brillos y partículas para cuidar batería</div>
+          </div>
+          <button id="qcEcoBtn" class="qc-btn off" type="button"><span id="qcEcoTxt">DESACTIVADO</span></button>
+        </div>
+
+        <button id="settingsBackupBtn" class="arcade-btn secondary" style="margin-top:4px" type="button">
+          <span>💾 Respaldar / Transferir Progreso</span>
+        </button>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -1620,7 +2047,9 @@
         SKINS: 'SKINS',
         RANK: 'RANK',
         EDITOR: 'EDITOR',
-        BACKUP: 'BACKUP'
+        BACKUP: 'BACKUP',
+        PROFILE: 'PROFILE',
+        SETTINGS: 'SETTINGS'
       };
 
       const MODE = {
@@ -2272,7 +2701,9 @@
         [STATE.REVIVE]: document.getElementById('reviveOverlay'),
         [STATE.END]: document.getElementById('endOverlay'),
         [STATE.EDITOR]: document.getElementById('editorOverlay'),
-        [STATE.BACKUP]: document.getElementById('backupOverlay')
+        [STATE.BACKUP]: document.getElementById('backupOverlay'),
+        [STATE.PROFILE]: document.getElementById('profileOverlay'),
+        [STATE.SETTINGS]: document.getElementById('settingsOverlay')
       };
 
       const pauseBtn = document.getElementById('pauseBtn');
@@ -2562,6 +2993,14 @@
         qcVibBtn.classList.toggle('off', !save.vibration);
         qcSensTxt.textContent = `Sens ${save.touchSens.toFixed(1)}x`;
         if (qcEcoBtn) qcEcoBtn.classList.toggle('off', !save.lowPower);
+        const mTxt = document.getElementById('qcMusicTxt');
+        const sTxt = document.getElementById('qcSfxTxt');
+        const vTxt = document.getElementById('qcVibTxt');
+        const eTxt = document.getElementById('qcEcoTxt');
+        if (mTxt) mTxt.textContent = mOn ? 'ACTIVADA' : 'APAGADA';
+        if (sTxt) sTxt.textContent = sOn ? 'ACTIVADOS' : 'APAGADOS';
+        if (vTxt) vTxt.textContent = save.vibration ? 'ACTIVADA' : 'APAGADA';
+        if (eTxt) eTxt.textContent = save.lowPower ? 'ACTIVADO' : 'APAGADO';
       }
 
       function updateHUD() {
@@ -2644,6 +3083,7 @@
       }
 
       function setOverlayState(next) {
+        if (typeof closeNavDrawer === 'function') closeNavDrawer();
         gameState = next;
         for (const [st, el] of Object.entries(screens)) {
           el.classList.toggle('hidden', st !== next);
@@ -5585,6 +6025,101 @@
         renderSkinPreview(dt);
         requestAnimationFrame(loop);
       }
+
+      // =========================================================
+      // 16B. MENÚ HAMBURGUESA (☰), PERFIL DEL JUGADOR Y AJUSTES
+      // =========================================================
+      const navDrawer = document.getElementById('navDrawer');
+      const navDrawerBackdrop = document.getElementById('navDrawerBackdrop');
+
+      function getCurrentPlayerNick() {
+        try {
+          const n = (localStorage.getItem('arkanoid_neon_online_name') || '').trim();
+          return n ? n.toUpperCase().slice(0, 10) : 'NEO';
+        } catch {
+          return 'NEO';
+        }
+      }
+
+      function syncDrawerAndProfile() {
+        const nick = getCurrentPlayerNick();
+        const initial = nick[0] || 'N';
+        const dNick = document.getElementById('drawerNick');
+        const dAv = document.getElementById('drawerAvatar');
+        if (dNick) dNick.textContent = nick;
+        if (dAv) dAv.textContent = initial;
+
+        const pNick = document.getElementById('profNick');
+        const pAv = document.getElementById('profAvatar');
+        if (pNick) pNick.textContent = nick;
+        if (pAv) pAv.textContent = initial;
+
+        const bestRank = Math.max(
+          save.maxRecord || 0,
+          save.ranking.campaign[0]?.score || 0,
+          save.ranking.endless[0]?.score || 0
+        );
+        const totalStars = save.levelStars.reduce((a, b) => a + b, 0);
+        const elRec = document.getElementById('profRecord');
+        const elCry = document.getElementById('profCrystals');
+        const elSt = document.getElementById('profStars');
+        const elLv = document.getElementById('profLevel');
+        const elAch = document.getElementById('profAch');
+        const elFev = document.getElementById('profFevers');
+        const elSk = document.getElementById('profSkinName');
+        const elTot = document.getElementById('profCrystalsTotal');
+
+        if (elRec) elRec.textContent = bestRank.toLocaleString('es-AR');
+        if (elCry) elCry.textContent = `💎 ${save.crystals}`;
+        if (elSt) elSt.textContent = `★ ${totalStars}/${LEVELS.length * 3}`;
+        if (elLv) elLv.textContent = `${save.unlockedLevel}/${LEVELS.length}`;
+        if (elAch) elAch.textContent = `${save.achievements.length}/${ACHIEVEMENTS_DEF.length}`;
+        if (elFev) elFev.textContent = `${save.feversCount || 0}`;
+        if (elSk) elSk.textContent = getSkin().name;
+        if (elTot) elTot.textContent = `Cristales recolectados históricos: ${save.totalCrystals || 0} 💎`;
+      }
+
+      function openNavDrawer() {
+        syncDrawerAndProfile();
+        navDrawer?.classList.add('open');
+        navDrawerBackdrop?.classList.add('open');
+      }
+
+      function closeNavDrawer() {
+        navDrawer?.classList.remove('open');
+        navDrawerBackdrop?.classList.remove('open');
+      }
+
+      document.getElementById('openDrawerBtn')?.addEventListener('click', openNavDrawer);
+      document.getElementById('closeDrawerBtn')?.addEventListener('click', closeNavDrawer);
+      navDrawerBackdrop?.addEventListener('click', closeNavDrawer);
+
+      document.getElementById('openProfileBtn')?.addEventListener('click', () => {
+        syncDrawerAndProfile();
+        setOverlayState(STATE.PROFILE);
+      });
+      document.getElementById('profileBackBtn')?.addEventListener('click', () => setOverlayState(STATE.START));
+      document.getElementById('profChangeNickBtn')?.addEventListener('click', () => {
+        const badge = document.getElementById('onNickBadge');
+        if (badge) badge.click();
+      });
+      document.getElementById('profGoSkinsBtn')?.addEventListener('click', () => {
+        previewSkinId = save.equippedSkin;
+        renderSkinsAndAch();
+        setOverlayState(STATE.SKINS);
+      });
+      document.getElementById('profGoBackupBtn')?.addEventListener('click', () => {
+        document.getElementById('openBackupBtn')?.click();
+      });
+
+      document.getElementById('openSettingsBtn')?.addEventListener('click', () => {
+        syncQuickControls();
+        setOverlayState(STATE.SETTINGS);
+      });
+      document.getElementById('settingsBackBtn')?.addEventListener('click', () => setOverlayState(STATE.START));
+      document.getElementById('settingsBackupBtn')?.addEventListener('click', () => {
+        document.getElementById('openBackupBtn')?.click();
+      });
 
       window.onload = () => {
         resizeCanvas();
